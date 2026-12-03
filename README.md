@@ -6,6 +6,8 @@ xuất hiện trong rekordbox khi USB/SD bị gián đoạn lúc export thư vi�
 **Toàn bộ xử lý chạy ngay trong trình duyệt.** Không cài gì, không cần server,
 không có tệp nào của bạn được gửi đi.
 
+**Trang live:** https://drcrecoverydata.github.io/  ·  mã nguồn: https://github.com/DRCRecoveryData/sua-thu-vien-usb-rekordbox
+
 ---
 
 ## Dùng thế nào
