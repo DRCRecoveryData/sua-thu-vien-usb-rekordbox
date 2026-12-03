@@ -12,21 +12,17 @@ không có tệp nào của bạn được gửi đi.
 
 ## Dùng thế nào
 
-### Cách 1 — Người dùng gửi file ZIP
+Trang có **một nút duy nhất: “Chọn USB để sửa”**.
 
-1. Người dùng nén toàn bộ thư mục `PIONEER` trên USB thành file `.zip` rồi gửi cho bạn.
-2. Mở trang này → chọn file `.zip` → xem báo cáo → bấm **“Tải ZIP đã sửa”**.
-3. Gửi lại file `.zip` đã sửa cho người dùng. Người dùng giải nén đè lên USB là xong.
-
-### Cách 2 — Ghi thẳng vào ổ USB
-
-1. Người dùng **tháo ổ USB ra khỏi Windows** (Eject) cho an toàn.
-2. Mở trang này bằng **Chrome hoặc Edge** → bấm **“Ghi thẳng vào ổ USB”** → chọn đúng ổ.
-3. Cắm lại USB vào máy → mở rekordbox → vào **Device Library** để kiểm tra.
-
-### Cách 3 — Tải ảnh USB (.img)
-
-Tải ảnh đĩa FAT32 sẵn sàng ghi, rồi dùng **Rufus** hoặc **balenaEtcher** (miễn phí) để ghi vào USB.
+1. Cắm USB vào máy (nên dùng **cổng USB 3.0 màu xanh**, tránh cổng 2.0 màu đen),
+   rồi **tháo ổ ra khỏi Windows** (Eject) cho an toàn.
+2. Mở trang này bằng **Chrome hoặc Edge** → bấm **“Chọn USB để sửa”** → chọn đúng ổ.
+   Trang đọc thẻ, tự sửa và hiện thẻ **“ĐÃ XÁC MINH — rekordbox sẽ không còn báo lỗi”**.
+3. Lấy kết quả theo một trong ba cách:
+   - **Ghi thẳng vào USB**: bấm “Ghi thẳng vào USB” → chờ xong → cắm lại USB
+     → mở rekordbox → vào **Device Library** để kiểm tra.
+   - **Tải ZIP đã sửa**: giải nén đè lên thư mục `PIONEER` trên USB.
+   - **Tải ảnh USB (.img)**: ghi vào thẻ bằng **Rufus** hoặc **balenaEtcher** (miễn phí).
 
 ---
 

@@ -4,11 +4,11 @@
 // Toan bo xu ly chay trong trinh duyet, khong gui tep len server nao.
 // ===========================================================================
 
-import { openZip, readEntry, ZipWriter } from './js/zip.js';
+import { ZipWriter } from './js/zip.js';
 import { loadTemplate } from './js/devicesql.js';
 import {
-  sourceFromZip, scanLibrary, fixLibrary, applyOverrides,
-  buildImage, chooseVolumeSize, zipRelOf,
+  scanLibrary, fixLibrary, applyOverrides,
+  buildImage, chooseVolumeSize,
 } from './js/repair.js';
 import { Fat32Reader } from './js/fat32read.js';
 import {
@@ -19,7 +19,7 @@ import { ghSettings, pushJobFolder, pushJobRelease, checkToken, datedFolder } fr
 
 const $ = (id) => document.getElementById(id);
 const state = {
-  zip: null, source: null, fix: null, template: null,
+  source: null, fix: null, template: null,
   prefix: 'PIONEER', dev: null, image: null, zipBlob: null,
 };
 
@@ -208,38 +208,7 @@ function renderVerdict(scan, fix) {
 }
 
 // ---------------------------------------------------------------------------
-// luong 1: file ZIP
-// ---------------------------------------------------------------------------
-async function handleZip(file) {
-  try {
-    status('Đang đọc file ZIP…');
-    const buf = await file.arrayBuffer();
-    const zip = openZip(buf);
-    state.zip = zip;
-
-    const source = await sourceFromZip(zip, readEntry);
-    state.source = source;
-    state.prefix = source.sourceRoot || 'PIONEER';
-    show('sec-report');
-
-    status('Đang kiểm tra…');
-    state.template = await loadTemplate('assets/devicesql_template.bin');
-    const scan = await scanLibrary(source, source.libRel);
-    const fix = await fixLibrary(source, source.libRel, state.template);
-    state.fix = fix;
-
-    renderReport(scan, fix);
-    show('sec-out');
-    if (hardErrors(scan, fix).length) show('sec-contact');
-    status('Xong. Chọn cách lấy kết quả.');
-    $('zip-name').textContent = `${file.name} · ${human(file.size)}`;
-  } catch (e) {
-    status('Lỗi: ' + (e.message || e), 'err');
-  }
-}
-
-// ---------------------------------------------------------------------------
-// luong 2: o USB - doc, sua, tu dong dong goi lai
+// luong: chon o USB -> doc -> sua -> ghi lai
 // ---------------------------------------------------------------------------
 async function handleUsb() {
   try {
@@ -312,32 +281,10 @@ async function buildZipFromTree() {
   return { blob: zw.finish(), count: n };
 }
 
-/** giu nguyen nen cua cac tep khong doi (nhanh) + thay tep da sua */
-async function buildFixedZipRaw() {
-  const { zip, source, fix } = state;
-  const zw = new ZipWriter();
-  let n = 0;
-  for (const name of zip.order) {
-    const entry = zip.entries.get(name);
-    const rel = zipRelOf(source.sourceRoot, name);
-    if (rel !== null && fix.remove.includes(rel)) continue;
-    if (rel !== null && fix.overrides.has(rel)) {
-      await zw.addFile(name, fix.overrides.get(rel),
-        { dosTime: entry.dosTime, dosDate: entry.dosDate });
-      n++;
-      continue;
-    }
-    const payload = zip.u8.subarray(entry.dataOffset, entry.dataOffset + entry.compSize);
-    zw.addRaw(name, payload, entry.method, entry.size, entry.crc, entry.dosTime, entry.dosDate);
-    n++;
-  }
-  return { blob: zw.finish(), count: n };
-}
-
 async function outZip() {
   try {
     status('Đang đóng gói…');
-    const r = state.zip ? await buildFixedZipRaw() : await buildZipFromTree();
+    const r = await buildZipFromTree();
     state.zipBlob = r.blob;
     download(r.blob, 'PIONEER-rekordbox-fixed.zip');
     status(`Đã tải ZIP đã sửa (${r.count} mục, ${human(r.blob.size)}).`);
@@ -530,14 +477,6 @@ $('btn-gh-test').addEventListener('click', async () => {
 // ---------------------------------------------------------------------------
 // su kien
 // ---------------------------------------------------------------------------
-$('btn-zip').addEventListener('click', () => {
-  show('sec-zip');
-  $('file-zip').click();
-});
-$('file-zip').addEventListener('change', async (ev) => {
-  const f = ev.target.files && ev.target.files[0];
-  if (f) await handleZip(f);
-});
 $('btn-usb').addEventListener('click', handleUsb);
 $('btn-out-zip').addEventListener('click', outZip);
 $('btn-out-img').addEventListener('click', outImg);

@@ -23,16 +23,12 @@
       <p class="lead">Trong trình duyệt. Không cài gì. Không gửi tệp lên đâu cả.</p>
 
       <div class="acts">
-        <button class="btn btn-primary" id="btn-zip">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8"/><path d="M2 4h20v4H2z"/><path d="M10 12h4"/></svg>
-          Chọn file ZIP
-        </button>
-        <button class="btn" id="btn-usb">
+        <button class="btn btn-primary" id="btn-usb">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.4 2.6h3.2v4.2h-3.2z"/><rect x="7" y="6.8" width="10" height="14.6" rx="2.6"/><circle cx="12" cy="13" r="3.3"/></svg>
-          Ghi vào USB
+          Chọn USB để sửa
         </button>
       </div>
-      <p class="micro">Hỗ trợ: Chrome, Edge · Cần tháo USB khỏi Windows trước khi ghi trực tiếp</p>
+      <p class="micro">Hỗ trợ: Chrome, Edge · Tháo USB khỏi Windows trước khi bấm (để không bị treo khi ghi lại thẻ)</p>
     </div>
 
     <div class="hero-art" aria-hidden="true">
@@ -75,15 +71,6 @@
 </header>
 
 <main class="wrap">
-
-  <!-- ================= PICK ================= -->
-  <section class="card hidden" id="sec-zip">
-    <div class="row">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ico"><path d="M21 8v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8"/><path d="M2 4h20v4H2z"/></svg>
-      <input type="file" id="file-zip" accept=".zip,application/zip">
-    </div>
-    <p class="micro" id="zip-name"></p>
-  </section>
 
   <!-- ================= REPORT ================= -->
   <section class="card hidden" id="sec-report">
@@ -168,16 +155,15 @@
     </div>
     <ol class="steps">
       <li>
-        <b>Nén thư mục PIONEER</b> trên USB thành file <code>.zip</code> → chọn file ở trên.
-        <span class="muted">Hoặc cắm USB và bấm “Ghi vào USB”.</span>
+        <b>Cắm USB vào máy</b> (cổng USB 3.0 màu xanh) → bấm <b>“Chọn USB để sửa”</b> → chọn đúng ổ.
+        <span class="muted">Tháo ổ ra khỏi Windows (Eject) trước khi bấm cho an toàn.</span>
       </li>
       <li>
-        <b>Tải kết quả</b>: ZIP đã sửa (giải nén đè lên USB) hoặc ảnh <code>.img</code>
-        (ghi bằng Rufus / balenaEtcher).
+        <b>Chờ công cụ đọc và sửa xong</b> → xem thẻ <b>“ĐÃ XÁC MINH”</b> và danh sách bài hát.
       </li>
       <li>
-        <b>Trong rekordbox</b>: nếu hỏi <i>Sync with My Tag</i> → chọn <i>Do not sync with My Tag</i>;
-        vào <b>Device Library → All Tracks</b> để kiểm tra.
+        <b>Ghi lại thẻ</b>: bấm <b>“Ghi thẳng vào USB”</b> (chờ xong rồi cắm lại và mở rekordbox),
+        hoặc tải <b>ZIP đã sửa</b> / ảnh <code>.img</code> (ghi bằng Rufus / balenaEtcher).
       </li>
     </ol>
   </section>
