@@ -201,9 +201,39 @@ export class DeviceVolume {
   }
 
   async init() {
-    const boot = await this.dev.readBlocks(0, 1);
-    const dv = new DataView(boot.buffer, boot.byteOffset, boot.byteLength);
-    if (dv.getUint16(510, true) !== 0xaa55) throw new Error('Ổ này không có phân vùng FAT32 ở đầu.');
+    // đọc FAT32 ở đầu ổ; nếu không thì tìm phân vùng FAT32 trong bảng MBR
+    let base = 0;
+    let boot = await this.dev.readBlocks(0, 1);
+    let dv = new DataView(boot.buffer, boot.byteOffset, boot.byteLength);
+    if (dv.getUint16(510, true) !== 0xaa55 || !this.looksLikeFat(boot)) {
+      let found = false;
+      if (dv.getUint16(510, true) === 0xaa55) {
+        for (let i = 0; i < 4; i++) {
+          const o = 446 + i * 16;
+          const type = boot[o + 4];
+          const startLba = dv.getUint32(o + 8, true);
+          const size = dv.getUint32(o + 12, true);
+          if (size > 0 && (type === 0x0b || type === 0x0c || type === 0x0e || type === 0x01)) {
+            base = startLba;
+            found = true;
+            break;
+          }
+        }
+      }
+      if (!found) {
+        this.fsType = 'không phải FAT32';
+        throw new Error('Ổ này không có phân vùng FAT32. '
+          + 'Hãy dùng nút "Tải ảnh USB" để ghi lại đúng định dạng.');
+      }
+      boot = await this.dev.readBlocks(base, 1);
+      dv = new DataView(boot.buffer, boot.byteOffset, boot.byteLength);
+      if (!this.looksLikeFat(boot)) {
+        this.fsType = 'không phải FAT32';
+        throw new Error('Ổ này có phân vùng nhưng không phải FAT32.');
+      }
+    }
+    this.baseLba = base;
+    this.fsType = 'FAT32';
     this.spc = boot[13];
     this.reserved = dv.getUint16(14, true);
     this.nfats = boot[16];
@@ -213,7 +243,7 @@ export class DeviceVolume {
     this.clusterBytes = this.spc * 512;
     this.fatStart = this.reserved;
     this.dataStart = this.reserved + this.nfats * this.fatsz;
-    this.fat = await this.dev.readBlocks(this.fatStart, this.fatsz);
+    this.fat = await this.dev.readBlocks(this.baseLba + this.fatStart, this.fatsz);
     this.fatDv = new DataView(this.fat.buffer, this.fat.byteOffset, this.fat.byteLength);
     this.label = this.ascii(boot.subarray(71, 82)).trim();
     return this;
@@ -223,6 +253,19 @@ export class DeviceVolume {
     let s = '';
     for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i] & 0x7f);
     return s;
+  }
+
+  /** kiểm tra sector đầu có phải khối FAT hay không */
+  looksLikeFat(boot) {
+    if (!boot || boot.length < 512) return false;
+    const bps = boot[11] | (boot[12] << 8);
+    const spc = boot[13];
+    if (bps !== 512 && bps !== 1024 && bps !== 2048 && bps !== 4096) return false;
+    if (!spc || (spc & (spc - 1)) || spc > 128) return false;
+    const nfats = boot[16];
+    if (nfats < 1 || nfats > 4) return false;
+    if ((boot[510] | (boot[511] << 8)) !== 0xaa55) return false;
+    return this.ascii(boot.subarray(82, 90)).indexOf('FAT') >= 0;
   }
 
   fatEntry(cluster) {
@@ -244,7 +287,7 @@ export class DeviceVolume {
 
   async readCluster(cluster) {
     if (this.cache.has(cluster)) return this.cache.get(cluster);
-    const lba = this.dataStart + (cluster - 2) * this.spc;
+    const lba = this.baseLba + this.dataStart + (cluster - 2) * this.spc;
     const data = await this.dev.readBlocks(lba, this.spc);
     this.cache.set(cluster, data);
     return data;
@@ -351,6 +394,20 @@ export class DeviceSource {
     const hit = list.find((e) => e.name === name);
     if (!hit) throw new Error('Không tìm thấy: ' + path);
     return { size: hit.size, mtime: 0 };
+  }
+
+  /** danh sách đường dẫn mọi tệp (tương đối so với prefix) */
+  async listFiles() {
+    const out = [];
+    const walk = async (path, cluster) => {
+      for (const e of await this.vol.listDir(cluster)) {
+        const full = path ? path + '/' + e.name : e.name;
+        if (e.isDir) await walk(full, e.cluster);
+        else out.push(full);
+      }
+    };
+    await walk('', await this.clusterOf(''));
+    return out;
   }
 
   async readFile(path) {

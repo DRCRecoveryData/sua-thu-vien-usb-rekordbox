@@ -2,14 +2,8 @@
 _testdata/
 _upload/
 
-# trang thu tam cua luc phat trien
-_smoke.html
-_dbg.html
-_dbg2.html
-_dbg3.html
-_aescheck.html
-_e2e.html
-_selftest_standalone.html
+# trang thu tam cua luc phat trien (mo file bat dau bang dau gach)
+_*
 
 # he dieu hanh
 .DS_Store

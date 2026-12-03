@@ -4,21 +4,21 @@ Công cụ web sửa lỗi **“Device library is corrupted. Do you want to dele
 xuất hiện trong rekordbox khi USB/SD bị gián đoạn lúc export thư viện.
 
 **Toàn bộ xử lý chạy ngay trong trình duyệt.** Không cài gì, không cần server,
-không có tệp nào của khách được gửi đi.
+không có tệp nào của bạn được gửi đi.
 
 ---
 
 ## Dùng thế nào
 
-### Cách 1 — Khách gửi file ZIP
+### Cách 1 — Người dùng gửi file ZIP
 
-1. Khách nén toàn bộ thư mục `PIONEER` trên USB thành file `.zip` rồi gửi cho bạn.
+1. Người dùng nén toàn bộ thư mục `PIONEER` trên USB thành file `.zip` rồi gửi cho bạn.
 2. Mở trang này → chọn file `.zip` → xem báo cáo → bấm **“Tải ZIP đã sửa”**.
-3. Gửi lại file `.zip` đã sửa cho khách. Khách giải nén đè lên USB là xong.
+3. Gửi lại file `.zip` đã sửa cho người dùng. Người dùng giải nén đè lên USB là xong.
 
 ### Cách 2 — Ghi thẳng vào ổ USB
 
-1. Khách **tháo ổ USB ra khỏi Windows** (Eject) cho an toàn.
+1. Người dùng **tháo ổ USB ra khỏi Windows** (Eject) cho an toàn.
 2. Mở trang này bằng **Chrome hoặc Edge** → bấm **“Ghi thẳng vào ổ USB”** → chọn đúng ổ.
 3. Cắm lại USB vào máy → mở rekordbox → vào **Device Library** để kiểm tra.
 

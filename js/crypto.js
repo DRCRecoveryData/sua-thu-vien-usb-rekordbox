@@ -42,40 +42,90 @@ export async function deriveSqlCipherKey(salt) {
 
 /**
  * Giải mã exportLibrary.db (SQLCipher-4) -> DB SQLite thuần.
- * Bố cục: salt ở 16 byte đầu file, IV nằm cuối phần dữ liệu mỗi trang,
- * phần mã hoá là 4016 byte đầu trang (trang 1 chừa 16 byte đầu cho header).
+ * Bố cục (giống hệt bản C# đã dùng thật):
+ *   salt  = file[0:16]
+ *   key   = PBKDF2-HMAC-SHA512(mật khẩu, salt, 256000, 64)[0:32]
+ *   IV    = page[usable:usable+16]
+ *   ct    = page[16:usable]  (trang 1)   /  page[0:usable]  (trang khác)
+ *   80 byte cuối mỗi trang là vùng dự phòng (giữ 0)
+ *   Trang 1: 16 byte đầu là header "SQLite format 3\0" (nằm ngoài vùng mã hoá),
+ *            phần mã hoá giải ra phần còn lại của header + dữ liệu trang.
  *
  * Dùng AES-CBC thuần (js/aes.js) vì Chromium kiểm tra padding PKCS#7 khi
  * giải mã bằng WebCrypto, còn SQLCipher không dùng padding.
+ *
+ * Kích thước trang được dò tự động: sau khi giải mã 16 byte đầu vùng mã hoá
+ * ta đọc được trường "page size" của header SQLite (offset 16-17) để xác nhận.
  */
+export const PAGE_CANDIDATES = [4096, 1024, 8192, 65536, 512, 2048, 16384, 32768];
+
+export const SQLITE_MAGIC = new Uint8Array([
+  0x53, 0x51, 0x4c, 0x69, 0x74, 0x65, 0x20, 0x66,
+  0x6f, 0x72, 0x6d, 0x61, 0x74, 0x20, 0x33, 0x00,
+]);
+
+export function isSqliteHeader(bytes) {
+  if (!bytes || bytes.length < 16) return false;
+  for (let i = 0; i < SQLITE_MAGIC.length; i++) if (bytes[i] !== SQLITE_MAGIC[i]) return false;
+  return true;
+}
+
 export async function decryptSqlCipher(raw) {
   const data = raw instanceof Uint8Array ? raw : new Uint8Array(raw);
-  const nPages = Math.floor(data.length / PAGE_SIZE);
-  if (nPages === 0) throw new Error('File quá nhỏ, không phải exportLibrary.db.');
+  if (data.length < 64) throw new Error('File quá nhỏ, không phải exportLibrary.db.');
   const salt = data.subarray(0, 16);
   const key = await deriveSqlCipherKey(salt);
 
-  const out = new Uint8Array(nPages * PAGE_SIZE);
-  const plain = new Uint8Array(USABLE);
-  for (let p = 0; p < nPages; p++) {
-    const off = p * PAGE_SIZE;
-    const iv = data.subarray(off + USABLE, off + USABLE + 16);
-    const ct = p === 0
-      ? data.subarray(off + 16, off + USABLE)
-      : data.subarray(off, off + USABLE);
+  // ---- dò kích thước trang ----
+  let pageSize = 0;
+  let first = null;
+  for (const ps of PAGE_CANDIDATES) {
+    const usable = ps - RESERVED;
+    if (usable <= 16 || usable + 16 > data.length) continue;
+    const iv = data.subarray(usable, usable + 16);
+    const ct = data.subarray(16, usable);
+    let p;
+    try {
+      p = cbcDecrypt(key, iv, ct, new Uint8Array(ct.length));
+    } catch (e) { continue; }
+    if (!plausiblePage(p, ps)) continue;
+    pageSize = ps;
+    first = p;
+    break;
+  }
+  if (!pageSize) {
+    throw new Error('Không đọc được exportLibrary.db (sai khóa, sai định dạng, hoặc file hỏng).');
+  }
+
+  const usable = pageSize - RESERVED;
+  const nPages = Math.floor(data.length / pageSize);
+  const out = new Uint8Array(nPages * pageSize);
+  const buf = new Uint8Array(usable);
+  out.set(SQLITE_MAGIC, 0);
+  out.set(first, 16);
+  for (let p = 1; p < nPages; p++) {
+    const off = p * pageSize;
+    const iv = data.subarray(off + usable, off + usable + 16);
+    const ct = data.subarray(off, off + usable);
     let body;
     try {
-      body = cbcDecrypt(key, iv, ct, plain.subarray(0, ct.length));
+      body = cbcDecrypt(key, iv, ct, buf);
     } catch (err) {
       throw new Error(`Giải mã thất bại ở trang ${p}: ${err.message || err}`);
     }
-    if (p === 0) {
-      out.set(new TextEncoder().encode('SQLite format 3\0'), 0);
-      out.set(body, 16);
-    } else {
-      out.set(body, off);
-    }
+    out.set(body, off);
   }
   return out;
 }
 
+/** kiểm tra phần giải ra có đúng header SQLite với kích thước trang ps không */
+function plausiblePage(p, ps) {
+  if (!p || p.length < 8) return false;
+  // byte 16-17 của header SQLite = kích thước trang (big-endian), 1 nghĩa là 65536
+  const want = ps === 65536 ? 1 : ps;
+  const got = (p[0] << 8) | p[1];
+  if (got !== want) return false;
+  // byte 20 của header = số byte dự phòng mỗi trang (SQLCipher dùng 80)
+  if (p[4] !== RESERVED) return false;
+  return true;
+}

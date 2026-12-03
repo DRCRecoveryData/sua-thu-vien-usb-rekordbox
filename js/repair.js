@@ -68,6 +68,11 @@ export class TreeSource {
     for (const f of this.files.values()) n += f.size;
     return n;
   }
+
+  /** danh sách đường dẫn mọi tệp trong cây */
+  async listFiles() {
+    return Array.from(this.files.keys());
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -220,6 +225,13 @@ export async function scanLibrary(source, libRel) {
   };
   const names = (await source.listDir(libRel)).map((f) => f.name);
 
+  // các tệp bắt buộc của thư viện
+  for (const req of ['export.pdb', 'exportExt.pdb', 'exportLibrary.db']) {
+    if (!names.includes(req)) {
+      rep.issues.push(`${req}: thiếu trong thư viện (không tự dựng lại được)`);
+    }
+  }
+
   for (const name of ['export.pdb', 'exportExt.pdb']) {
     if (!names.includes(name)) continue;
     const st = await source.stat(libRel + '/' + name);
@@ -230,6 +242,12 @@ export async function scanLibrary(source, libRel) {
     const data = await source.readFile(libRel + '/' + name);
     const dsql = new DeviceSQL(data);
     const probs = dsql.diagnose();
+    if (dsql.ntables === 0 || dsql.declared === 0) {
+      probs.push({
+        page: null, role: 'header', tables: [], rebuildable: false,
+        detail: `header hỏng (${dsql.ntables} bảng, khai ${dsql.declared} trang) - không dựng lại được`,
+      });
+    }
     rep.devicesql[name] = { size: st.size, pages: dsql.pages, declared: dsql.declared, problems: probs };
     for (const pr of probs) {
       rep.issues.push(`${name}: ${pr.detail} (trang ${pr.page === null ? '-' : pr.page})`);
@@ -246,10 +264,10 @@ export async function scanLibrary(source, libRel) {
         rep.issues.push(`exportLibrary.db: integrity_check = ${check.integrity}`);
       }
       for (const p of check.missingArtwork) {
-        if (!source.files.has(stripPioneer(p))) rep.missingArtwork.push(p);
+        if (!(await hasPath(source, stripPioneer(p)))) rep.missingArtwork.push(p);
       }
       for (const p of check.missingAnalysis) {
-        if (!source.files.has(stripPioneer(p))) rep.missingAnalysis.push(p);
+        if (!(await hasPath(source, stripPioneer(p)))) rep.missingAnalysis.push(p);
       }
     } catch (e) {
       rep.oneLibrary = { error: String((e && e.message) || e) };
@@ -329,13 +347,44 @@ export async function fixLibrary(source, libRel, template) {
 }
 
 export function applyOverrides(source, overrides) {
-  const s = new TreeSource(source.files, source.dirs, source.prefix);
-  s.libDir = source.libDir;
-  s.sourceRoot = source.sourceRoot;
-  s.libRel = source.libRel;
-  s.overrides = overrides;
-  if (source.removed) s.removed = source.removed;
-  return s;
+  // nguồn đọc từ ZIP
+  if (source instanceof TreeSource) {
+    const s = new TreeSource(source.files, source.dirs, source.prefix);
+    s.libDir = source.libDir;
+    s.sourceRoot = source.sourceRoot;
+    s.libRel = source.libRel;
+    s.overrides = overrides;
+    if (source.removed) s.removed = source.removed;
+    return s;
+  }
+  // nguồn đọc trực tiếp từ ổ USB: bọc lại để áp dụng file đã sửa
+  return {
+    vol: source.vol,
+    prefix: source.prefix,
+    libDir: source.libDir,
+    sourceRoot: source.sourceRoot,
+    libRel: source.libRel,
+    overrides,
+    removed: source.removed,
+    listDir: (p) => source.listDir(p),
+    stat: (p) => source.stat(p),
+    listFiles: () => source.listFiles(),
+    readFile: async (p) => {
+      if (overrides.has(p)) return overrides.get(p);
+      return source.readFile(p);
+    },
+    totalBytes: async () => {
+      let n = 0;
+      const files = await source.listFiles();
+      for (const f of files) {
+        try {
+          const st = await source.stat(f);
+          n += (st && st.size) || 0;
+        } catch (e) { /* bỏ qua */ }
+      }
+      return n;
+    },
+  };
 }
 
 async function hasPath(source, path) {

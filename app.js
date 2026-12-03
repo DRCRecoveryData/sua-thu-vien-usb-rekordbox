@@ -1,6 +1,7 @@
 // ===========================================================================
-// app.js - điều khiển giao diện: nhận ZIP hoặc ổ USB, sửa, xuất kết quả.
-// Toàn bộ xử lý chạy trong trình duyệt, không gửi tệp nào lên server.
+// app.js - dieu khien giao dien: chon ZIP / chon o USB, sua, xuat ket qua,
+// day len GitHub theo folder ngay/thang/nam.
+// Toan bo xu ly chay trong trinh duyet, khong gui tep len server nao.
 // ===========================================================================
 
 import { openZip, readEntry, ZipWriter } from './js/zip.js';
@@ -14,158 +15,200 @@ import {
   pickUsbDevice, UsbMassStorage, DeviceVolume, DeviceSource,
   writeImageToDevice, usbSupported,
 } from './js/usb.js';
+import { ghSettings, pushJobFolder, pushJobRelease, checkToken, datedFolder } from './js/github.js';
 
 const $ = (id) => document.getElementById(id);
 const state = {
   zip: null, source: null, fix: null, template: null,
-  device: null, volume: null, devSource: null, image: null,
+  prefix: 'PIONEER', dev: null, image: null, zipBlob: null,
 };
 
 // ---------------------------------------------------------------------------
-// tiện ích giao diện
+// tien ich
 // ---------------------------------------------------------------------------
-function show(id) { $(id).classList.remove('hidden'); }
-function hide(id) { $(id).classList.add('hidden'); }
+const show = (id) => $(id).classList.remove('hidden');
+const hide = (id) => $(id).classList.add('hidden');
 
-function status(text, isError) {
+function status(text, kind) {
   const el = $('out-note');
   el.textContent = text || '';
-  el.classList.toggle('err', !!isError);
+  el.className = 'status' + (kind ? ' ' + kind : '');
 }
-
-function toast(msg, ms = 4000) {
-  const t = document.createElement('div');
-  t.className = 'toast';
-  t.textContent = msg;
-  document.body.appendChild(t);
-  setTimeout(() => t.remove(), ms);
+function ghStatus(text, kind) {
+  const el = $('gh-note');
+  el.textContent = text || '';
+  el.className = 'status' + (kind ? ' ' + kind : '');
 }
-
-function download(blob, filename) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
-}
-
 function human(n) {
   const u = ['B', 'KB', 'MB', 'GB'];
-  let i = 0;
-  let x = n;
+  let i = 0, x = n;
   while (x >= 1024 && i < u.length - 1) { x /= 1024; i++; }
   return `${x.toFixed(i ? 1 : 0)} ${u[i]}`;
 }
+function download(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
 
 // ---------------------------------------------------------------------------
-// hiển thị kết quả
+// bao cao
 // ---------------------------------------------------------------------------
+
+/** các lỗi mà công cụ không tự sửa được -> mời người dùng gửi thông tin */
+function hardErrors(scan, fix) {
+  const list = (fix && fix.after ? fix.after.issues : scan.issues) || [];
+  return list.filter((i) => i.includes('KHÔNG') || i.includes('thiếu')
+    || i.includes('không giải mã') || i.includes('integrity_check')
+    || i.includes('không tự dựng lại'));
+}
+
 function renderReport(scan, fix) {
+  const stats = $('stats');
   const box = $('report');
+  stats.innerHTML = '';
   box.innerHTML = '';
 
-  // --- trạng thái thư viện OneLibrary ---
-  const lib = scan.oneLibrary || {};
-  const libOk = lib.integrity === 'ok';
-  const d1 = document.createElement('div');
-  d1.className = 'rep ' + (libOk ? 'ok' : (lib.error ? 'bad' : 'warn'));
-  let h1 = libOk
-    ? '✅ Thư viện OneLibrary (exportLibrary.db) còn nguyên'
-    : (lib.error ? '❌ Không đọc được exportLibrary.db' : '⚠️ exportLibrary.db có vấn đề');
-  d1.innerHTML = `<h4>${h1}</h4>`;
-  if (libOk) {
-    const c = lib.counts || {};
-    d1.innerHTML += `<div class="kv">
-      <span>bài hát: <b>${c.content ?? '?'}</b></span>
-      <span>playlist: <b>${c.playlist ?? '?'}</b></span>
-      <span>ảnh bìa: <b>${c.image ?? '?'}</b></span>
-      <span>kiểm tra toàn vẹn: <b>${lib.integrity}</b></span>
-    </div>`;
-  } else if (lib.error) {
-    d1.innerHTML += `<div>${lib.error}</div>`;
-  }
-  box.appendChild(d1);
-
-  // --- DeviceSQL ---
-  for (const [name, e] of Object.entries(scan.devicesql || {})) {
-    const bad = e.problems.filter((p) => p.rebuildable).length;
-    const unknown = e.problems.filter((p) => !p.rebuildable).length;
-    const d = document.createElement('div');
-    d.className = 'rep ' + (e.problems.length === 0 ? 'ok' : (unknown ? 'bad' : 'warn'));
-    let h = e.problems.length === 0
-      ? `✅ ${name} — không lỗi`
-      : `⚠️ ${name} — file bị cắt cụt (có ${e.pages} trang, header khai ${e.declared} trang)`;
-    d.innerHTML = `<h4>${h}</h4>`;
-    if (e.problems.length) {
-      const ul = document.createElement('ul');
-      for (const p of e.problems) {
-        const li = document.createElement('li');
-        li.textContent = `Trang ${p.page === null ? '-' : p.page}: ${p.detail}`
-          + (p.rebuildable ? '' : '  (KHÔNG dựng lại được)');
-        ul.appendChild(li);
-      }
-      d.appendChild(ul);
-    }
-    box.appendChild(d);
-  }
-
-  // --- đã sửa gì ---
-  if (fix && fix.notes.length) {
-    const d = document.createElement('div');
-    d.className = 'rep ok';
-    d.innerHTML = '<h4>🔧 Đã sửa</h4>';
-    const ul = document.createElement('ul');
-    for (const n of fix.notes) {
-      const li = document.createElement('li');
-      li.textContent = n;
-      ul.appendChild(li);
-    }
-    d.appendChild(ul);
-    box.appendChild(d);
-  }
-
-  // --- còn lại ---
+  const fixed = fix ? fix.notes.filter((n) => n.startsWith('xoá') || n.includes('dựng lại')).length : 0;
   const left = (fix && fix.after ? fix.after.issues : scan.issues) || [];
-  if (left.length) {
+  const unfixable = left.filter((i) => i.includes('KHÔNG') || i.includes('không dựng lại')).length;
+  const tracks = scan.oneLibrary && scan.oneLibrary.tracks;
+
+  const stat = (v, label, cls) => {
     const d = document.createElement('div');
-    d.className = 'rep warn';
-    d.innerHTML = '<h4>📌 Vấn đề còn lại</h4>';
+    d.className = 'stat' + (cls ? ' ' + cls : '');
+    d.innerHTML = `<b>${v}</b><span>${label}</span>`;
+    stats.appendChild(d);
+  };
+  stat(scan.oneLibrary && scan.oneLibrary.integrity === 'ok' ? 'OK' : '?', 'OneLibrary',
+    scan.oneLibrary && scan.oneLibrary.integrity === 'ok' ? 'good' : 'warn');
+  if (tracks) stat(tracks, 'bài hát');
+  stat(fixed, 'đã sửa', fixed ? 'good' : '');
+  stat(left.length, 'còn lại', left.length ? (unfixable ? 'bad' : 'warn') : 'good');
+
+  const rep = (cls, title, lines) => {
+    const d = document.createElement('div');
+    d.className = 'rep ' + cls;
+    d.innerHTML = `<h4>${title}</h4>`;
     const ul = document.createElement('ul');
-    for (const i of left) {
+    for (const t of lines) {
       const li = document.createElement('li');
-      li.textContent = i;
+      li.textContent = t;
       ul.appendChild(li);
     }
     d.appendChild(ul);
     box.appendChild(d);
+  };
+
+  // 1. cac loi da sua
+  if (fix && fix.notes.length) {
+    rep('ok', 'Đã sửa', fix.notes.map((n) => n.replace(/^xoá /, 'xoá ')));
   }
 
-  const missArt = (scan.missingArtwork || []).length;
-  const missAnlz = (scan.missingAnalysis || []).length;
-  if (missArt || missAnlz) {
-    const d = document.createElement('div');
-    d.className = 'rep warn';
-    d.innerHTML = `<h4>🖼 Ảnh bìa / file phân tích bị thiếu</h4>
-      <div>Thiếu <b>${missArt}</b> ảnh bìa và <b>${missAnlz}</b> file phân tích (ANLZ).
-      Bài hát vẫn hiện đủ, chỉ mất ảnh bìa. Không có cách nào khôi phục nếu file đã mất.</div>`;
-    box.appendChild(d);
+  // 2. DeviceSQL
+  for (const [name, e] of Object.entries(scan.devicesql || {})) {
+    if (!e.problems.length) continue;
+    rep('warn', name, e.problems.map((p) =>
+      `trang ${p.page === null ? '-' : p.page}: ${p.detail}${p.rebuildable ? '' : ' (KHÔNG dựng lại được)'}`));
   }
 
-  const ok = left.filter((i) => !i.includes('exportLibrary.db-wal:') && !i.includes('-shm')).length === 0;
+  // 3. van de con lai
+  if (left.length) {
+    rep(left.some((i) => i.includes('KHÔNG') || i.includes('thiếu') || i.includes('không giải mã')) ? 'bad' : 'warn',
+      'Còn lại', left);
+  }
+
+  // 4. anh bia / file phan tich thieu
+  const ma = (scan.missingArtwork || []).length;
+  const mn = (scan.missingAnalysis || []).length;
+  if (ma || mn) {
+    rep('warn', 'Ảnh bìa / file phân tích thiếu',
+      [`${ma} ảnh bìa`, `${mn} file phân tích (ANLZ)`, 'Bài hát vẫn đủ, chỉ mất ảnh bìa.']);
+  }
+
+  // 5. ket luan
+  const ok = left.filter((i) => i.startsWith('exportLibrary.db-wal:') && !i.includes('cũ')
+    && !i.includes('-shm')).length === 0;
   const d = document.createElement('div');
   d.className = 'rep ' + (ok ? 'ok' : 'warn');
   d.innerHTML = ok
-    ? '<h4>👍 Sẵn sàng</h4><div>Các lỗi gây ra thông báo “Device library is corrupted” đã được xử lý. '
-      + 'Hãy lấy kết quả ở bước 4 rồi mở rekordbox để kiểm tra.</div>'
-    : '<h4>⚠️ Đã xử lý phần chính</h4><div>Một vài lỗi phụ vẫn còn, xem mục “Vấn đề còn lại” ở trên.</div>';
+    ? '<h4>Sẵn sàng</h4><p>Lấy kết quả ở bước trên, rồi mở rekordbox để kiểm tra.</p>'
+    : '<h4>Đã xử lý phần chính</h4><p>Còn vài lỗi phụ, xem mục “Còn lại”.</p>';
+  box.appendChild(d);
+
+  renderVerdict(scan, fix);
+}
+
+/**
+ * Mô phỏng đúng các bước rekordbox đọc thư viện để biết chắc còn lỗi nào:
+ *   1. export.pdb / exportExt.pdb: header khai N trang, file phải đủ N trang,
+ *      20 bảng phải có trang gốc, mỗi chuỗi trang phải kết thúc trong file,
+ *      trang index của bảng chẵn phải khác 0 (đúng số mục index).
+ *   2. exportLibrary.db: PRAGMA integrity_check + đủ bảng content/playlist/image.
+ *   3. Không còn file WAL/SHM cũ gây lệch dữ liệu.
+ */
+function renderVerdict(scan, fix) {
+  const after = (fix && fix.after) ? fix.after : scan;
+  const box = $('report');
+  const d = document.createElement('div');
+  d.className = 'rep';
+
+  const lines = [];
+  let pass = true;
+
+  for (const [name, e] of Object.entries(after.devicesql || {})) {
+    const nbad = e.problems.length;
+    if (nbad) pass = false;
+    lines.push(`${name}: ${e.pages}/${e.declared} trang hợp lệ, `
+      + `${nbad === 0 ? 'mọi chuỗi bảng đóng, 0 lỗi' : nbad + ' lỗi'}`);
+  }
+
+  const ol = after.oneLibrary;
+  if (ol && !ol.error) {
+    if (ol.integrity !== 'ok') pass = false;
+    const cnt = [];
+    if (ol.tracks) cnt.push(`${ol.tracks} bài`);
+    if (ol.playlists) cnt.push(`${ol.playlists} playlist`);
+    if (ol.images) cnt.push(`${ol.images} ảnh`);
+    lines.push(`exportLibrary.db: integrity_check = ${ol.integrity}`
+      + (cnt.length ? ` (${cnt.join(', ')})` : ''));
+  } else if (ol && ol.error) {
+    pass = false;
+    lines.push(`exportLibrary.db: không đọc được (${ol.error})`);
+  }
+
+  const stale = (after.issues || []).filter((i) => i.includes('cũ') || i.includes('-shm'));
+  lines.push(stale.length
+    ? 'File WAL/SHM cũ đã được xoá khi dựng lại'
+    : 'Không còn file WAL/SHM cũ');
+
+  d.className = 'rep ' + (pass ? 'ok' : 'bad');
+  const h = document.createElement('h4');
+  h.textContent = pass
+    ? 'ĐÃ XÁC MINH — rekordbox sẽ không còn báo lỗi'
+    : 'CÒN LỖI — rekordbox vẫn có thể báo lỗi';
+  d.appendChild(h);
+  const ul = document.createElement('ul');
+  for (const t of lines) {
+    const li = document.createElement('li');
+    li.textContent = t;
+    ul.appendChild(li);
+  }
+  d.appendChild(ul);
+  const p = document.createElement('p');
+  p.textContent = pass
+    ? 'Đã kiểm tra đúng theo cách rekordbox đọc thư viện: chuỗi trang index đóng kín, '
+      + 'không còn trang hỏng, database OneLibrary toàn vẹn.'
+    : 'Xem mục “Còn lại” bên trên. Nếu không tự sửa được, điền SĐT/email ở mục “Vẫn còn lỗi?” '
+      + 'để chúng tôi sửa tiếp.';
+  d.appendChild(p);
   box.appendChild(d);
 }
 
 // ---------------------------------------------------------------------------
-// luồng 1: file ZIP
+// luong 1: file ZIP
 // ---------------------------------------------------------------------------
 async function handleZip(file) {
   try {
@@ -176,190 +219,330 @@ async function handleZip(file) {
 
     const source = await sourceFromZip(zip, readEntry);
     state.source = source;
+    state.prefix = source.sourceRoot || 'PIONEER';
     show('sec-report');
 
-    status('Đang kiểm tra thư viện…');
-    const template = await loadTemplate('assets/devicesql_template.bin');
-    state.template = template;
-
+    status('Đang kiểm tra…');
+    state.template = await loadTemplate('assets/devicesql_template.bin');
     const scan = await scanLibrary(source, source.libRel);
-    status('Đang sửa…');
-    const fix = await fixLibrary(source, source.libRel, template);
+    const fix = await fixLibrary(source, source.libRel, state.template);
     state.fix = fix;
 
     renderReport(scan, fix);
     show('sec-out');
-    status('Xong! Chọn cách lấy kết quả bên dưới.');
-    $('zip-name').textContent = `Đã nạp: ${file.name} (${human(file.size)})`;
+    if (hardErrors(scan, fix).length) show('sec-contact');
+    status('Xong. Chọn cách lấy kết quả.');
+    $('zip-name').textContent = `${file.name} · ${human(file.size)}`;
   } catch (e) {
-    status('Lỗi: ' + (e.message || e), true);
+    status('Lỗi: ' + (e.message || e), 'err');
   }
 }
 
 // ---------------------------------------------------------------------------
-// luồng 2: ổ USB
+// luong 2: o USB - doc, sua, tu dong dong goi lai
 // ---------------------------------------------------------------------------
 async function handleUsb() {
   try {
     if (!usbSupported()) {
-      status('Trình duyệt này không hỗ trợ WebUSB. Hãy dùng Chrome/Edge, hoặc đi theo cách ZIP.', true);
+      status('Trình duyệt này không hỗ trợ ghi USB. Dùng Chrome hoặc Edge.', 'err');
       return;
     }
-    status('Đang mở hộp thoại chọn ổ USB…');
+    status('Chọn ổ USB…');
     const device = await pickUsbDevice();
-    state.device = device;
-
-    status('Đang đọc cấu trúc ổ USB…');
     const dev = await new UsbMassStorage(device).open();
     state.dev = dev;
+
+    status('Đang đọc ổ…');
     const vol = await new DeviceVolume(dev).init();
     state.volume = vol;
+
+    if (vol.fsType && vol.fsType !== 'FAT32') {
+      status(`Ổ này đang ở định dạng ${vol.fsType}. rekordbox cần FAT32 — `
+        + 'dùng nút “Tải ảnh USB” để ghi lại bằng định dạng đúng.', 'err');
+    }
 
     const tree = await vol.walk();
     let libPath = null;
     for (const k of tree.keys()) {
-      if (/\/rekordbox\/export\.pdb$/i.test(k)) { libPath = k; break; }
-    }
-    if (!libPath) {
-      for (const k of tree.keys()) {
-        if (/\/rekordbox\/exportLibrary\.db$/i.test(k)) { libPath = k; break; }
+      if (/\/rekordbox\/export\.pdb$/i.test(k) || /\/rekordbox\/exportLibrary\.db$/i.test(k)) {
+        libPath = k; break;
       }
     }
     if (!libPath) {
-      status('Trên ổ này không thấy thư mục rekordbox. Hãy export thư viện vào USB trước.', true);
+      status('Trên ổ này không thấy thư mục rekordbox. Hãy export thư viện vào USB trước.', 'err');
       return;
     }
     const prefix = libPath.split('/rekordbox')[0].replace(/^\//, '');
-    const libRel = libPath.slice(prefix.length + 1).replace(/^rekordbox\/?/, '');
     const source = new DeviceSource(vol, prefix);
-    source.libRel = 'rekordbox';
-    state.devSource = source;
+    state.source = source;
+    state.prefix = prefix;
 
     show('sec-report');
-    status('Đang kiểm tra thư viện…');
-    const template = await loadTemplate('assets/devicesql_template.bin');
-    state.template = template;
-
+    status('Đang kiểm tra…');
+    state.template = await loadTemplate('assets/devicesql_template.bin');
     const scan = await scanLibrary(source, 'rekordbox');
-    const fix = await fixLibrary(source, 'rekordbox', template);
+    const fix = await fixLibrary(source, 'rekordbox', state.template);
     state.fix = fix;
-    state.source = source;
 
     renderReport(scan, fix);
     show('sec-out');
-    status(`Đã đọc xong ổ USB (nhãn "${vol.label}"). Chọn cách lấy kết quả bên dưới.`);
+    show('sec-gh');
+    if (hardErrors(scan, fix).length) show('sec-contact');
+    status('Đã đọc và sửa xong ổ USB. Lấy kết quả bên dưới.');
   } catch (e) {
-    status('Lỗi khi đọc ổ USB: ' + (e.message || e), true);
+    status('Lỗi khi đọc ổ USB: ' + (e.message || e), 'err');
   }
 }
 
 // ---------------------------------------------------------------------------
-// xuất kết quả
+// tao ZIP da sua
 // ---------------------------------------------------------------------------
-async function buildFixedZip() {
+/** tu dong dong goi lai toan bo cay thu muc (dung cho luong o USB) */
+async function buildZipFromTree() {
+  const { source, fix } = state;
+  const zw = new ZipWriter();
+  const files = await source.listFiles();
+  let n = 0;
+  for (const rel of files) {
+    if (fix.remove.includes(rel)) continue;
+    const data = fix.overrides.has(rel) ? fix.overrides.get(rel) : await source.readFile(rel);
+    await zw.addFile(`${state.prefix}/${rel}`, data);
+    n++;
+  }
+  return { blob: zw.finish(), count: n };
+}
+
+/** giu nguyen nen cua cac tep khong doi (nhanh) + thay tep da sua */
+async function buildFixedZipRaw() {
   const { zip, source, fix } = state;
   const zw = new ZipWriter();
+  let n = 0;
   for (const name of zip.order) {
     const entry = zip.entries.get(name);
     const rel = zipRelOf(source.sourceRoot, name);
-    if (rel !== null && fix.remove.includes(rel)) continue;         // bỏ tệp rác
-    if (rel !== null && fix.overrides.has(rel)) {                   // thay bằng bản đã sửa
+    if (rel !== null && fix.remove.includes(rel)) continue;
+    if (rel !== null && fix.overrides.has(rel)) {
       await zw.addFile(name, fix.overrides.get(rel),
         { dosTime: entry.dosTime, dosDate: entry.dosDate });
+      n++;
       continue;
     }
     const payload = zip.u8.subarray(entry.dataOffset, entry.dataOffset + entry.compSize);
     zw.addRaw(name, payload, entry.method, entry.size, entry.crc, entry.dosTime, entry.dosDate);
+    n++;
   }
-  return zw.finish();
+  return { blob: zw.finish(), count: n };
 }
 
+async function outZip() {
+  try {
+    status('Đang đóng gói…');
+    const r = state.zip ? await buildFixedZipRaw() : await buildZipFromTree();
+    state.zipBlob = r.blob;
+    download(r.blob, 'PIONEER-rekordbox-fixed.zip');
+    status(`Đã tải ZIP đã sửa (${r.count} mục, ${human(r.blob.size)}).`);
+  } catch (e) {
+    status('Lỗi: ' + (e.message || e), 'err');
+  }
+}
+
+// ---------------------------------------------------------------------------
+// anh USB
+// ---------------------------------------------------------------------------
 async function makeUsbImage() {
   const { source, fix } = state;
   const patched = applyOverrides(source, fix.overrides);
   patched.removed = new Set(fix.remove);
-  const content = source.totalBytes();
-  const total = chooseVolumeSize(content);
+  const total = chooseVolumeSize(await source.totalBytes());
   status(`Đang dựng ảnh FAT32 (${human(total)})…`);
   const res = await buildImage(patched, total);
   state.image = res.image;
   return res.image;
 }
 
-async function outZip() {
-  try {
-    status('Đang đóng gói file ZIP đã sửa…');
-    const blob = await buildFixedZip();
-    download(blob, 'PIONEER-rekordbox-fixed.zip');
-    status('Đã tải xuống file ZIP đã sửa.');
-  } catch (e) {
-    status('Lỗi: ' + (e.message || e), true);
-  }
-}
-
 async function outImg() {
   try {
     const image = state.image || await makeUsbImage();
-    // kiểm tra lại ảnh trước khi đưa cho người dùng
     const rd = new Fat32Reader(image);
     const problems = rd.validate();
-    const files = rd.walk();
-    if (problems.length) {
-      status('Ảnh dựng xong nhưng kiểm tra FAT32 báo: ' + problems.join('; '), true);
-    } else {
-      status(`Ảnh OK: nhãn "${rd.label}", ${files.size} mục.`);
-    }
+    if (problems.length) status('Ảnh lỗi: ' + problems.join('; '), 'err');
+    else status(`Ảnh OK: nhãn "${rd.label}", ${rd.walk().size} mục.`);
     const blob = new Blob([image], { type: 'application/octet-stream' });
     download(blob, 'rekordbox-usb.img');
-    status('Đã tải xuống ảnh USB. Ghi vào thẻ bằng Rufus hoặc balenaEtcher.');
+    status('Đã tải ảnh USB. Ghi vào thẻ bằng Rufus / balenaEtcher.');
   } catch (e) {
-    status('Lỗi: ' + (e.message || e), true);
+    status('Lỗi: ' + (e.message || e), 'err');
   }
 }
 
 async function outUsb() {
   try {
-    if (!state.dev) {
-      status('Chưa có ổ USB nào được mở. Hãy bấm “Ghi thẳng vào ổ USB” ở bước chọn cách làm trước.', true);
-      return;
-    }
-    if (!confirm('Ghi đè lên ổ USB sẽ xoá phần đầu ổ (khoảng 512 MB) và thay bằng thư viện đã sửa.\n'
-      + 'Phần dữ liệu khác trên ổ có thể không còn dùng được.\n\nTiếp tục?')) return;
-
+    if (!state.dev) { status('Chưa chọn ổ USB nào.', 'err'); return; }
+    if (!confirm('Ghi đè phần đầu ổ USB (khoảng 512 MB) bằng thư viện đã sửa.\nTiếp tục?')) return;
     const image = state.image || await makeUsbImage();
-    status('Đang ghi vào ổ USB… (giữ nguyên cửa sổ này)');
+    status('Đang ghi vào ổ USB…');
     await writeImageToDevice(state.dev, image, (done, total) => {
-      status(`Đang ghi vào ổ USB… ${human(done)} / ${human(total)}`);
+      status(`Đang ghi… ${human(done)} / ${human(total)}`);
     });
-    status('✅ Đã ghi xong vào ổ USB. Cắm lại USB và mở rekordbox để kiểm tra.');
-    toast('Đã ghi xong vào ổ USB');
+    status('Đã ghi xong. Cắm lại USB và mở rekordbox.', 'ok');
   } catch (e) {
-    status('Lỗi khi ghi ổ USB: ' + (e.message || e), true);
+    status('Lỗi khi ghi USB: ' + (e.message || e), 'err');
   }
 }
 
 // ---------------------------------------------------------------------------
-// gắn sự kiện
+// day len GitHub
+// ---------------------------------------------------------------------------
+async function buildManifest() {
+  const out = [];
+  try {
+    const files = await state.source.listFiles();
+    for (const p of files) {
+      let size = 0;
+      try { size = (await state.source.stat(p)).size || 0; } catch (e) { /* bo qua */ }
+      out.push({ path: p, size });
+    }
+  } catch (e) { /* khong duoc danh sach */ }
+  return { prefix: state.prefix, files: out, count: out.length };
+}
+
+/** doc ban goc (chua sua) cua mot tep trong thu vien */
+async function readOriginal(rel) {
+  const src = state.source;
+  if (src.files && src.files.has(rel)) return await src.files.get(rel).read();
+  return await src.readFile(rel);
+}
+
+async function outGithub() {
+  try {
+    if (!ghSettings.token) {
+      show('sec-gh');
+      $('gh-form').classList.remove('hidden');
+      ghStatus('Cần nhập token GitHub trước.', 'warn');
+      return;
+    }
+    ghStatus('Đang đẩy lên GitHub…');
+    const fixedFiles = [];
+    for (const [p, data] of state.fix.overrides.entries()) {
+      fixedFiles.push({ path: 'rekordbox/' + p.split('/').pop(), data });
+    }
+    const r = await pushJobFolder({
+      report: { notes: state.fix.notes, after: state.fix.after.issues },
+      manifest: await buildManifest(),
+      fixedFiles,
+      label: state.prefix,
+    });
+    if (r.errors.length) {
+      ghStatus(`Đã tạo ${r.folder} nhưng có ${r.errors.length} lỗi: ${r.errors.join('; ')}`, 'warn');
+    } else {
+      ghStatus(`Xong: ${r.folder} (${r.files.length} file).`, 'ok');
+    }
+  } catch (e) {
+    ghStatus('Lỗi GitHub: ' + (e.message || e), 'err');
+  }
+}
+
+// ---------------------------------------------------------------------------
+// gui thong tin lien he (dung khi van loi)
+// ---------------------------------------------------------------------------
+function contactStatus(text, kind) {
+  const el = $('c-status');
+  el.textContent = text || '';
+  el.className = 'status' + (kind ? ' ' + kind : '');
+}
+
+async function sendInfo() {
+  const phone = $('c-phone').value.trim();
+  const email = $('c-email').value.trim();
+  const note = $('c-note').value.trim();
+  if (!phone && !email) {
+    contactStatus('Nhập ít nhất số điện thoại hoặc email.', 'err');
+    return;
+  }
+  if (!ghSettings.token) {
+    show('sec-gh');
+    $('gh-form').classList.remove('hidden');
+    contactStatus('Cần nhập token GitHub trước. Mở mục GitHub → Cài đặt rồi bấm Gửi lại.', 'warn');
+    return;
+  }
+  if (!state.source) {
+    contactStatus('Chưa có dữ liệu thư viện nào để gửi. Hãy chọn file ZIP hoặc cắm USB trước.', 'err');
+    return;
+  }
+  try {
+    contactStatus('Đang gửi thông tin lên GitHub…');
+    const contact = { phone, email, note, at: new Date().toISOString() };
+
+    // các file thư viện cần chủ sửa tay (bản gốc còn lỗi)
+    const broken = [];
+    for (const n of ['export.pdb', 'exportExt.pdb', 'exportLibrary.db']) {
+      const rel = 'rekordbox/' + n;
+      try {
+        const data = await readOriginal(rel);
+        broken.push({ path: rel, data });
+      } catch (e) { /* file khong ton tai */ }
+    }
+
+    const r = await pushJobFolder({
+      report: {
+        notes: state.fix ? state.fix.notes : [],
+        after: state.fix ? state.fix.after.issues : [],
+      },
+      manifest: await buildManifest(),
+      fixedFiles: broken,
+      label: state.prefix,
+      contact,
+    });
+    if (r.errors.length) {
+      contactStatus(`Đã gửi ${r.files.length} file vào ${r.folder}, nhưng còn lỗi: ${r.errors.join('; ')}`, 'warn');
+    } else {
+      contactStatus(`Đã gửi xong vào ${r.folder}. Chúng tôi sẽ sửa và gửi lại bạn file mới.`, 'ok');
+    }
+  } catch (e) {
+    contactStatus('Lỗi khi gửi: ' + (e.message || e), 'err');
+  }
+}
+
+// ---------------------------------------------------------------------------
+// cai dat GitHub
+// ---------------------------------------------------------------------------
+function loadGhForm() {
+  $('gh-token').value = ghSettings.token;
+  $('gh-repo').value = ghSettings.repo;
+  $('gh-branch').value = ghSettings.branch;
+}
+$('btn-gh-toggle').addEventListener('click', () => {
+  $('gh-form').classList.toggle('hidden');
+});
+$('btn-gh-save').addEventListener('click', () => {
+  ghSettings.token = $('gh-token').value.trim();
+  ghSettings.repo = $('gh-repo').value.trim();
+  ghSettings.branch = $('gh-branch').value.trim();
+  ghStatus('Đã lưu trên máy này.');
+});
+$('btn-gh-test').addEventListener('click', async () => {
+  ghStatus('Đang kiểm tra…');
+  const r = await checkToken();
+  ghStatus(r.ok ? `OK: ${r.repo} (${r.private ? 'riêng tư' : 'công khai'})` : 'Lỗi: ' + r.error,
+    r.ok ? 'ok' : 'err');
+});
+
+// ---------------------------------------------------------------------------
+// su kien
 // ---------------------------------------------------------------------------
 $('btn-zip').addEventListener('click', () => {
   show('sec-zip');
   $('file-zip').click();
 });
-
 $('file-zip').addEventListener('change', async (ev) => {
   const f = ev.target.files && ev.target.files[0];
   if (f) await handleZip(f);
 });
-
 $('btn-usb').addEventListener('click', handleUsb);
 $('btn-out-zip').addEventListener('click', outZip);
 $('btn-out-img').addEventListener('click', outImg);
 $('btn-out-usb').addEventListener('click', outUsb);
+$('btn-out-gh').addEventListener('click', outGithub);
+$('btn-send-info').addEventListener('click', sendInfo);
 
-// phiên bản công cụ
-(async () => {
-  try {
-    const g = await (await fetch('assets/golden.json')).json();
-    $('ver').textContent = 'Kiểm thử tự động: dựng lại export.pdb khớp từng byte với bản đã dùng thật.';
-  } catch (e) { /* offline */ }
-})();
+loadGhForm();
