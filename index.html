@@ -16,7 +16,7 @@
   <div class="wrap hero-in">
     <div class="hero-copy">
       <div class="badge">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2 2 20h20L12 2z"/><path d="M12 9v5M12 17.5v.01"/></svg>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><path d="M2.5 9h19"/><path d="M6 12.5h6M6 14.8h4"/><rect x="13" y="16.4" width="3.6" height="1.9" rx=".95" fill="currentColor" stroke="none"/><rect x="17.6" y="16.4" width="3.6" height="1.9" rx=".95" fill="currentColor" stroke="none"/></svg>
         <span>Device library is corrupted</span>
       </div>
       <h1>Sửa thư viện USB rekordbox</h1>
@@ -28,7 +28,7 @@
           Chọn file ZIP
         </button>
         <button class="btn" id="btn-usb">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13"/><path d="m8 7 4-4 4 4"/><rect x="6" y="16" width="12" height="5" rx="1.5"/></svg>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.4 2.6h3.2v4.2h-3.2z"/><rect x="7" y="6.8" width="10" height="14.6" rx="2.6"/><circle cx="12" cy="13" r="3.3"/></svg>
           Ghi vào USB
         </button>
       </div>
@@ -47,11 +47,14 @@
             <stop offset="1" stop-color="#0070f3" stop-opacity=".25"/>
           </linearGradient>
         </defs>
-        <!-- the USB -->
-        <rect x="24" y="150" width="96" height="54" rx="8" stroke="url(#g1)" stroke-width="2.5"/>
-        <rect x="46" y="186" width="52" height="26" rx="5" stroke="url(#g1)" stroke-width="2.5"/>
-        <rect x="60" y="196" width="24" height="6" rx="2" fill="#0070f3"/>
-        <path d="M132 178h44" stroke="#0070f3" stroke-width="2.5" stroke-dasharray="5 5"/>
+        <!-- USB rekordbox -->
+        <rect x="18" y="160" width="22" height="26" rx="4" stroke="url(#g1)" stroke-width="2.5"/>
+        <path d="M26 160v8M32 160v8" stroke="url(#g1)" stroke-width="2.5" stroke-linecap="round"/>
+        <rect x="40" y="146" width="92" height="54" rx="10" stroke="url(#g1)" stroke-width="2.5"/>
+        <circle cx="70" cy="173" r="16" stroke="#0070f3" stroke-width="2.5"/>
+        <circle cx="70" cy="173" r="4.5" fill="#0070f3"/>
+        <path d="M96 165h24M96 173h24M96 181h15" stroke="url(#g1)" stroke-width="2.5" stroke-linecap="round" opacity=".45"/>
+        <path d="M138 178h44" stroke="#0070f3" stroke-width="2.5" stroke-dasharray="5 5"/>
         <!-- the file / library -->
         <rect x="188" y="96" width="200" height="164" rx="12" stroke="url(#g2)" stroke-width="2.5"/>
         <path d="M188 130h200" stroke="url(#g2)" stroke-width="2.5"/>
@@ -100,7 +103,7 @@
         <span>Tải ảnh USB</span>
       </button>
       <button class="out" id="btn-out-usb">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13"/><path d="m8 7 4-4 4 4"/><rect x="6" y="16" width="12" height="5" rx="1.5"/></svg>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.4 2.6h3.2v4.2h-3.2z"/><rect x="7" y="6.8" width="10" height="14.6" rx="2.6"/><circle cx="12" cy="13" r="3.3"/></svg>
         <span>Ghi thẳng vào USB</span>
       </button>
       <button class="out" id="btn-out-gh">
@@ -159,7 +162,10 @@
 
   <!-- ================= HELP ================= -->
   <section class="card" id="help">
-    <div class="card-head"><h2>Hướng dẫn</h2></div>
+    <div class="card-head">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="ico"><path d="M10.4 2.6h3.2v4.2h-3.2z"/><rect x="7" y="6.8" width="10" height="14.6" rx="2.6"/><circle cx="12" cy="13" r="3.3"/></svg>
+      <h2>Hướng dẫn</h2>
+    </div>
     <ol class="steps">
       <li>
         <b>Nén thư mục PIONEER</b> trên USB thành file <code>.zip</code> → chọn file ở trên.
