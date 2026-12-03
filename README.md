@@ -166,6 +166,31 @@ mã hoá **không dùng padding** → `OperationError`. Vì vậy `js/aes.js` gi
 
 ---
 
+## Giấy quảng cáo (poster) cho Facebook
+
+Ảnh nằm ở `posters/`:
+
+- `poster-1080x1350.png` — dùng đăng bài Facebook (dọc 4:5).
+- `poster-1200x630.png` — dùng cho ảnh xem trước khi dán link (ngang).
+
+Muốn sửa chữ / đổi màu / đổi số điện thoại: sửa `posters/poster.html` rồi xuất lại bằng Edge headless:
+
+```powershell
+python tools\serve_test.py 8765      # server phục vụ thư mục site/
+$msedge='C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
+& $msedge --headless=new --disable-gpu --no-sandbox --hide-scrollbars `
+  --window-size=1080,1350 --screenshot=site\posters\poster-1080x1350.png `
+  --virtual-time-budget=12000 http://127.0.0.1:8765/posters/poster.html
+& $msedge --headless=new --disable-gpu --no-sandbox --hide-scrollbars `
+  --window-size=1200,630 --screenshot=site\posters\poster-1200x630.png `
+  --virtual-time-budget=12000 "http://127.0.0.1:8765/posters/poster.html?w=1200&h=630"
+```
+
+> Poster dựng bằng HTML/CSS rồi xuất PNG, **không phải ảnh AI** → chữ tiếng Việt và địa chỉ
+> website luôn sắc nét, đúng từng ký tự.
+
+---
+
 ## Giấy phép
 
 - `sql.js` — MIT (khung SQLite chạy trong WebAssembly)
