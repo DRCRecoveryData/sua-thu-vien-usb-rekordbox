@@ -1,0 +1,17 @@
+{
+  "prefix": "PIONEER",
+  "files": [
+    {
+      "path": "rekordbox/export.pdb",
+      "size": 1687552
+    }
+  ],
+  "count": 1,
+  "label": "PIONEER",
+  "createdAt": "2026-12-03T09:28:55.654Z",
+  "contact": {
+    "phone": "0900000000",
+    "email": "test@example.com",
+    "note": "test tu dong"
+  }
+}
