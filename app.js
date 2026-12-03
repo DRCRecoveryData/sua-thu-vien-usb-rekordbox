@@ -29,6 +29,30 @@ const state = {
 const show = (id) => $(id).classList.remove('hidden');
 const hide = (id) => $(id).classList.add('hidden');
 
+/** nhan dien he dieu hanh de hien thi huong dan dung theo may (Windows / macOS) */
+function detectOS() {
+  const p = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
+  const ua = navigator.userAgent || '';
+  if (/mac/i.test(p) || /Macintosh|Mac OS X/i.test(ua)) return 'macos';
+  if (/win/i.test(p) || /Windows/i.test(ua)) return 'windows';
+  if (/linux/i.test(p) || /Linux/i.test(ua)) return 'linux';
+  return 'unknown';
+}
+
+/** nhan dien trinh duyet (Safari khong ho tro WebUSB) */
+function detectBrowser() {
+  const ua = navigator.userAgent || '';
+  if (/Edg\//.test(ua)) return 'Edge';
+  if (/OPR\//.test(ua)) return 'Opera';
+  if (/Chrome\//.test(ua) || /Chromium\//.test(ua)) return 'Chrome';
+  if (/Safari\//.test(ua)) return 'Safari';
+  if (/Firefox\//.test(ua)) return 'Firefox';
+  return 'trình duyệt';
+}
+
+const OS_NAME = { windows: 'Windows', macos: 'macOS', linux: 'Linux', unknown: 'máy của bạn' };
+document.body.dataset.os = detectOS();
+
 function status(text, kind) {
   const el = $('out-note');
   el.textContent = text || '';
@@ -213,7 +237,15 @@ function renderVerdict(scan, fix) {
 async function handleUsb() {
   try {
     if (!usbSupported()) {
-      status('Trình duyệt này không hỗ trợ ghi USB. Dùng Chrome hoặc Edge.', 'err');
+      const br = detectBrowser();
+      const os = OS_NAME[detectOS()];
+      if (br === 'Safari' || br === 'Firefox' || br === 'trình duyệt') {
+        status(`Trình duyệt này (${br}) không ghi được vào USB. `
+          + 'Hãy dùng Chrome hoặc Edge — cả bản macOS đều miễn phí. '
+          + `Hoặc bấm “Tải ảnh USB” rồi ghi thẻ bằng balenaEtcher (chạy được trên ${os}).`, 'err');
+      } else {
+        status(`Trình duyệt này không hỗ trợ ghi USB. Hãy dùng Chrome hoặc Edge.`, 'err');
+      }
       return;
     }
     status('Chọn ổ USB…');
@@ -244,6 +276,8 @@ async function handleUsb() {
     const prefix = libPath.split('/rekordbox')[0].replace(/^\//, '');
     const source = new DeviceSource(vol, prefix);
     state.source = source;
+    // ban sao luu: toan bo noi dung cua o (khong gioi hanh thu muc PIONEER)
+    state.fullSource = new DeviceSource(vol, '');
     state.prefix = prefix;
 
     show('sec-report');
@@ -322,10 +356,62 @@ async function outImg() {
   }
 }
 
+/**
+ * Tao file backup toan bo noi dung cua o USB (BAN GOC, chua sua).
+ * Phai tao TRUOC khi ghi lai the - sau khi ghi thi the da doi, khong tao duoc nua.
+ */
+async function buildBackupZip() {
+  const src = state.fullSource || state.source;
+  const zw = new ZipWriter();
+  const files = await src.listFiles();
+  let n = 0;
+  for (const rel of files) {
+    const data = await src.readFile(rel);
+    await zw.addFile(rel, data);
+    n++;
+  }
+  return { blob: zw.finish(), count: n };
+}
+
+function backupName() {
+  const d = new Date();
+  const p = (x) => String(x).padStart(2, '0');
+  return `USB-backup-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+    + `_${p(d.getHours())}${p(d.getMinutes())}.zip`;
+}
+
+async function outBackup() {
+  try {
+    status('Đang tạo file backup…');
+    const r = await buildBackupZip();
+    download(r.blob, backupName());
+    status(`Đã tải file backup (${r.count} mục, ${human(r.blob.size)}). `
+      + 'Giữ lại file này, cần thì giải nén đè lên thẻ để khôi phục.', 'ok');
+  } catch (e) {
+    status('Lỗi khi tạo backup: ' + (e.message || e), 'err');
+  }
+}
+
 async function outUsb() {
   try {
     if (!state.dev) { status('Chưa chọn ổ USB nào.', 'err'); return; }
-    if (!confirm('Ghi đè phần đầu ổ USB (khoảng 512 MB) bằng thư viện đã sửa.\nTiếp tục?')) return;
+
+    // ---- 1. BACKUP TRUOC KHI GHI ----
+    status('Đang tạo file backup…');
+    const b = await buildBackupZip();
+    download(b.blob, backupName());
+    status(`Đã tải file backup (${b.count} mục, ${human(b.blob.size)}).`);
+    await new Promise((r) => setTimeout(r, 1200));
+
+    // ---- 2. XAC NHAN ----
+    if (!confirm('Đã tải file backup của ổ về máy.\n\n'
+      + 'Tiếp tục ghi đè lên ổ USB?\n'
+      + '(Nếu ghi lỗi, giải nén file backup đè lên thẻ là khôi phục được.)')) {
+      status('Đã dừng. Ổ USB chưa bị thay đổi.');
+      return;
+    }
+
+    // ---- 3. GHI ----
     const image = state.image || await makeUsbImage();
     status('Đang ghi vào ổ USB…');
     await writeImageToDevice(state.dev, image, (done, total) => {
@@ -479,6 +565,7 @@ $('btn-gh-test').addEventListener('click', async () => {
 // ---------------------------------------------------------------------------
 $('btn-usb').addEventListener('click', handleUsb);
 $('btn-out-zip').addEventListener('click', outZip);
+$('btn-out-backup').addEventListener('click', outBackup);
 $('btn-out-img').addEventListener('click', outImg);
 $('btn-out-usb').addEventListener('click', outUsb);
 $('btn-out-gh').addEventListener('click', outGithub);

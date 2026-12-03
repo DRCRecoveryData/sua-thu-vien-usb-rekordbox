@@ -202,6 +202,11 @@ input[type=text]:focus, input[type=password]:focus { outline: none; border-color
 }
 .tag.blue { background: #2f7fe0; }
 
+/* ---------------- THEO HE DIEU HANH ---------------- */
+.os-mac { display: none; }
+body[data-os="macos"] .os-win { display: none; }
+body[data-os="macos"] .os-mac { display: revert; }
+
 /* ---------------- FAQ ---------------- */
 details {
   border: 1px solid var(--line); border-radius: 10px;

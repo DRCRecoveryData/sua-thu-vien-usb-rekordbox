@@ -22,7 +22,24 @@ Trang có **một nút duy nhất: “Chọn USB để sửa”**.
    - **Ghi thẳng vào USB**: bấm “Ghi thẳng vào USB” → chờ xong → cắm lại USB
      → mở rekordbox → vào **Device Library** để kiểm tra.
    - **Tải ZIP đã sửa**: giải nén đè lên thư mục `PIONEER` trên USB.
-   - **Tải ảnh USB (.img)**: ghi vào thẻ bằng **Rufus** hoặc **balenaEtcher** (miễn phí).
+   - **Tải ảnh USB (.img)**: ghi vào thẻ bằng **balenaEtcher**
+     (chạy được cả Windows và macOS) hoặc **Rufus** trên Windows.
+
+### Bản sao lưu (backup)
+
+Ngay trước khi ghi, công cụ tự đóng gói **toàn bộ nội dung ổ USB** thành `USB-backup-…zip`
+và tải về máy, rồi mới hỏi xác nhận ghi. Nếu ghi lỗi giữa chừng, giải nén file backup đè lên thẻ là khôi phục lại.
+Có thể bấm **“Tải file backup”** bất cứ lúc nào để tự sao lưu trước khi ghi.
+
+### Hỗ trợ Windows và macOS
+
+| | Windows | macOS |
+|---|---|---|
+| Trình duyệt | Chrome / Edge | Chrome / Edge — **Safari không hỗ trợ ghi USB** |
+| Tháo ổ trước khi ghi | Biểu tượng “Safely Remove Hardware” → Eject | Nhấp phải ổ USB trên Desktop → Eject (Cmd+E) |
+| Ghi ảnh `.img` | Rufus hoặc balenaEtcher | balenaEtcher |
+
+Trang tự nhận diện hệ điều hành và hiển thị đúng hướng dẫn tương ứng.
 
 ---
 

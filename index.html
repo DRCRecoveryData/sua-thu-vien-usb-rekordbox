@@ -28,7 +28,8 @@
           Chọn USB để sửa
         </button>
       </div>
-      <p class="micro">Hỗ trợ: Chrome, Edge · Tháo USB khỏi Windows trước khi bấm (để không bị treo khi ghi lại thẻ)</p>
+      <p class="micro">Hỗ trợ: <b>Chrome / Edge</b> trên <b>Windows và macOS</b> ·
+        <span class="os-win">Tháo USB khỏi Windows (Eject) trước khi bấm (để không bị treo khi ghi lại thẻ)</span><span class="os-mac">Nhấp phải ổ USB trên Desktop → Eject trước khi bấm (để không bị treo khi ghi lại thẻ)</span></p>
     </div>
 
     <div class="hero-art" aria-hidden="true">
@@ -81,6 +82,10 @@
   <!-- ================= OUTPUT ================= -->
   <section class="card hidden" id="sec-out">
     <div class="outs">
+      <button class="out" id="btn-out-backup">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
+        <span>Tải file backup</span>
+      </button>
       <button class="out" id="btn-out-zip">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
         <span>Tải ZIP đã sửa</span>
@@ -163,7 +168,8 @@
       </li>
       <li>
         <b>Ghi lại thẻ</b>: bấm <b>“Ghi thẳng vào USB”</b> (chờ xong rồi cắm lại và mở rekordbox),
-        hoặc tải <b>ZIP đã sửa</b> / ảnh <code>.img</code> (ghi bằng Rufus / balenaEtcher).
+        hoặc tải <b>ZIP đã sửa</b> / ảnh <code>.img</code>
+        (<span class="os-win">ghi bằng Rufus / balenaEtcher</span><span class="os-mac">ghi bằng balenaEtcher — chạy được cả Windows và macOS</span>).
       </li>
     </ol>
   </section>
@@ -178,6 +184,7 @@
     <h3>1. Cắm vào đúng cổng</h3>
     <ul class="dots">
       <li>Dùng <b>cổng USB 3.0</b> (cổng màu <span class="tag blue">xanh</span>). <b>Tránh cổng USB 2.0 màu đen</b> — cổng đen cấp điện yếu hơn, hay bị ngắt khi máy bật/tắt hoặc rút cắm không đúng cách → đây là nguyên nhân gây hỏng file phổ biến nhất.</li>
+      <li class="os-mac">Trên <b>Mac đời mới</b> chỉ có cổng USB‑C — mọi cổng đều tốt, cứ cắm vào. Nếu Mac của bạn có cổng đen (USB 2.0) thì tránh cổng đó.</li>
       <li>Cắm thẳng vào máy, không qua hub / cáp nối dài không có nguồn.</li>
       <li>Nếu là ổ cứng di động, dùng chính cổng đó, không đổi cổng giữa lúc đang export.</li>
     </ul>
@@ -188,15 +195,19 @@
       <li>Bấm <b>Export to Device</b> và <b>chờ cho tới khi xong hoàn toàn</b>.</li>
       <li>Không tắt máy, không rút thẻ, không khởi động lại máy khi đang ghi.</li>
       <li>Nếu thấy thông báo <b>“Sync with My Tag”</b> → chọn <b>“Do not sync with My Tag”</b> để tránh ghi đè dữ liệu.</li>
-      <li>Chờ tới khi thẻ ghi xong (đèn thẻ tắt hẳn, Windows báo <i>Đang an toàn để tháo</i>) rồi mới làm bước 3.</li>
+      <li>Chờ tới khi thẻ ghi xong (đèn thẻ tắt hẳn<span class="os-win">, Windows báo <i>Đang an toàn để tháo</i></span><span class="os-mac">, biểu tượng ổ trên Desktop hết nhấp nháy</span>) rồi mới làm bước 3.</li>
     </ol>
 
     <h3>3. Rút USB an toàn</h3>
     <ol class="steps">
-      <li>Đóng <b>rekordbox</b> và mọi cửa sổ đang mở file trong thẻ (Explorer, xem ảnh, trình phát nhạc).</li>
-      <li>Bấm biểu tượng <b>“Safely Remove Hardware”</b> trên thanh đồng hồ (biểu tượng USB ▣) → chọn đúng ổ → bấm <b>Eject</b>.</li>
-      <li>Chờ thông báo <b>“Đã tháo thiết bị an toàn”</b> rồi mới rút thẻ ra.</li>
-      <li>Nếu Windows báo <b>“Thiết bị đang được sử dụng”</b>: đóng hết cửa sổ đang mở thẻ, đợi vài giây rồi Eject lại. <b>Không rút khi chưa được báo.</b></li>
+      <li>Đóng <b>rekordbox</b> và mọi cửa sổ đang mở file trong thẻ (Finder/Explorer, xem ảnh, trình phát nhạc).</li>
+      <li class="os-win">Bấm biểu tượng <b>“Safely Remove Hardware”</b> trên thanh đồng hồ (biểu tượng USB ▣) → chọn đúng ổ → bấm <b>Eject</b>.</li>
+      <li class="os-mac">Nhấp phải vào biểu tượng ổ USB trên <b>Desktop</b> → <b>Eject</b> (Thải ra). Hoặc chọn ổ rồi bấm <b>Cmd + E</b>.</li>
+      <li class="os-win">Chờ thông báo <b>“Đã tháo thiết bị an toàn”</b> rồi mới rút thẻ ra.</li>
+      <li class="os-mac">Chờ biểu tượng ổ <b>biến mất khỏi Desktop</b> rồi mới rút thẻ ra.</li>
+      <li class="os-win">Nếu Windows báo <b>“Thiết bị đang được sử dụng”</b>: đóng hết cửa sổ đang mở thẻ, đợi vài giây rồi Eject lại.</li>
+      <li class="os-mac">Nếu Mac báo <b>“Thiết bị đang được sử dụng”</b>: đóng hết cửa sổ đang mở thẻ, đợi vài giây rồi Eject lại.</li>
+      <li><b>Không rút thẻ khi chưa được báo đã an toàn.</b></li>
     </ol>
 
     <p class="micro">
@@ -251,7 +262,28 @@
     <details>
       <summary>Có cần cài gì trên máy không?</summary>
       <p>Không. Mọi thứ chạy trong trình duyệt. Riêng chức năng “ghi thẳng vào ổ USB” cần Chrome hoặc Edge
-        và phải tháo ổ ra khỏi Windows trước.</p>
+        và phải tháo ổ ra khỏi máy trước.</p>
+    </details>
+
+    <details>
+      <summary>Tôi dùng macOS (MacBook / iMac) được không?</summary>
+      <p><b>Được, dùng được trên cả Windows và macOS.</b> Trang web chạy y hệt trên hai hệ điều hành,
+        và rekordbox có bản cho cả hai.</p>
+      <p>Lưu ý quan trọng: <b>Safari trên macOS không ghi được vào USB</b> (Safari không hỗ trợ WebUSB).
+        Trên Mac hãy dùng <b>Chrome</b> hoặc <b>Edge</b> — cả hai đều miễn phí, tải ở
+        <code>google.com/chrome</code> hoặc <code>microsoft.com/edge</code>.</p>
+      <p>Trên macOS, thay cho “Safely Remove Hardware” của Windows, bạn <b>nhấp phải vào biểu tượng ổ USB
+        trên Desktop → Eject</b> (hoặc chọn ổ rồi bấm <b>Cmd + E</b>), chờ biểu tượng biến mất rồi mới rút thẻ.</p>
+      <p>Nếu không muốn dùng Chrome/Edge trên Mac: bấm <b>“Tải ảnh USB”</b> rồi ghi ảnh vào thẻ bằng
+        <b>balenaEtcher</b> (chạy được cả Windows và macOS).</p>
+    </details>
+
+    <details>
+      <summary>Trước khi ghi vào USB có bản sao lưu không?</summary>
+      <p><b>Có.</b> Ngay trước khi ghi, công cụ tự đóng gói <b>toàn bộ nội dung ổ USB</b> thành file
+        <code>USB-backup-…zip</code> và tải về máy bạn, rồi mới hỏi bạn có xác nhận ghi không.
+        Nếu lúc ghi bị lỗi (rút cắm, đứt cổng…), bạn chỉ cần giải nén file backup đè lên thẻ là khôi phục lại
+        nguyên trạng. Bạn cũng có thể bấm <b>“Tải file backup”</b> bất cứ lúc nào để tự sao lưu trước.</p>
     </details>
 
     <details>
