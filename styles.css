@@ -111,7 +111,8 @@ h1 {
   padding: 22px;
   margin: 20px 0;
 }
-.card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.card-head .btn { margin-left: auto; }
 .card h2 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
 
 .hidden { display: none !important; }
