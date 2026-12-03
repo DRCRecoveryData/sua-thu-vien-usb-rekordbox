@@ -201,7 +201,6 @@ input[type=text]:focus, input[type=password]:focus { outline: none; border-color
   font-size: 12px; font-weight: 600; color: #000;
 }
 .tag.blue { background: #2f7fe0; }
-.tag.red { background: #e0553f; }
 
 /* ---------------- FAQ ---------------- */
 details {
