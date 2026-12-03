@@ -1,10 +1,9 @@
 // ===========================================================================
-// app.js - dieu khien giao dien: chon ZIP / chon o USB, sua, xuat ket qua,
+// app.js - dieu khien giao dien: chon o USB, sua, xuat ket qua,
 // day len GitHub theo folder ngay/thang/nam.
 // Toan bo xu ly chay trong trinh duyet, khong gui tep len server nao.
 // ===========================================================================
 
-import { ZipWriter } from './js/zip.js';
 import { loadTemplate } from './js/devicesql.js';
 import {
   scanLibrary, fixLibrary, applyOverrides,
@@ -15,6 +14,7 @@ import {
   pickUsbDevice, UsbMassStorage, DeviceVolume, DeviceSource,
   writeImageToDevice, usbSupported,
 } from './js/usb.js';
+import { packFixed, packBackup } from './js/pack.js';
 import { ghSettings, pushJobFolder, pushJobRelease, checkToken, datedFolder } from './js/github.js';
 
 const $ = (id) => document.getElementById(id);
@@ -302,17 +302,7 @@ async function handleUsb() {
 // ---------------------------------------------------------------------------
 /** tu dong dong goi lai toan bo cay thu muc (dung cho luong o USB) */
 async function buildZipFromTree() {
-  const { source, fix } = state;
-  const zw = new ZipWriter();
-  const files = await source.listFiles();
-  let n = 0;
-  for (const rel of files) {
-    if (fix.remove.includes(rel)) continue;
-    const data = fix.overrides.has(rel) ? fix.overrides.get(rel) : await source.readFile(rel);
-    await zw.addFile(`${state.prefix}/${rel}`, data);
-    n++;
-  }
-  return { blob: zw.finish(), count: n };
+  return await packFixed(state.source, state.fix, state.prefix);
 }
 
 async function outZip() {
@@ -362,15 +352,7 @@ async function outImg() {
  */
 async function buildBackupZip() {
   const src = state.fullSource || state.source;
-  const zw = new ZipWriter();
-  const files = await src.listFiles();
-  let n = 0;
-  for (const rel of files) {
-    const data = await src.readFile(rel);
-    await zw.addFile(rel, data);
-    n++;
-  }
-  return { blob: zw.finish(), count: n };
+  return await packBackup(src);
 }
 
 function backupName() {
