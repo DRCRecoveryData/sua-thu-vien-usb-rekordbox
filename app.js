@@ -274,7 +274,7 @@ async function buildFixedZip() {
   return zw.finish();
 }
 
-async function buildImage() {
+async function makeUsbImage() {
   const { source, fix } = state;
   const patched = applyOverrides(source, fix.overrides);
   patched.removed = new Set(fix.remove);
@@ -299,7 +299,7 @@ async function outZip() {
 
 async function outImg() {
   try {
-    const image = state.image || await buildImage();
+    const image = state.image || await makeUsbImage();
     // kiểm tra lại ảnh trước khi đưa cho người dùng
     const rd = new Fat32Reader(image);
     const problems = rd.validate();
@@ -326,7 +326,7 @@ async function outUsb() {
     if (!confirm('Ghi đè lên ổ USB sẽ xoá phần đầu ổ (khoảng 512 MB) và thay bằng thư viện đã sửa.\n'
       + 'Phần dữ liệu khác trên ổ có thể không còn dùng được.\n\nTiếp tục?')) return;
 
-    const image = state.image || await buildImage();
+    const image = state.image || await makeUsbImage();
     status('Đang ghi vào ổ USB… (giữ nguyên cửa sổ này)');
     await writeImageToDevice(state.dev, image, (done, total) => {
       status(`Đang ghi vào ổ USB… ${human(done)} / ${human(total)}`);
