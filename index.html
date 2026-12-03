@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sửa thư viện USB rekordbox - Công cụ cho DJ</title>
+<meta name="description" content="Công cụ sửa lỗi thư viện rekordbox bị hỏng trên USB/SD. Xử lý ngay trên máy bạn, không cần cài phần mềm.">
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎧</text></svg>">
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <h1>🎧 Sửa thư viện USB rekordbox</h1>
+    <p class="sub">
+      Lỗi <b>“Device library is corrupted. Do you want to delete the device library?”</b><br>
+      xuất hiện khi bạn rút USB lúc rekordbox đang export, hoặc điện bị mất giữa chừng.
+      <b>Đừng bấm “Yes”</b> — bấm “No” rồi dùng công cụ này để sửa lại.
+    </p>
+    <p class="privacy">🔒 Mọi thứ xử lý <b>ngay trên máy bạn</b>. Thư viện của bạn không được gửi lên server nào.</p>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- ============ BƯỚC 1: chọn nguồn ============ -->
+  <section class="card">
+    <h2><span class="step">1</span> Chọn cách làm</h2>
+
+    <div class="choices">
+      <button class="choice" id="btn-zip">
+        <span class="ic">📦</span>
+        <span class="t">Tôi có file ZIP thư mục <b>PIONEER</b></span>
+        <span class="d">Khách gửi file ZIP của thư mục <b>PIONEER</b> trên USB. Bạn nén lại thư mục PIONEER thành file .zip rồi chọn vào đây.</span>
+      </button>
+
+      <button class="choice" id="btn-usb">
+        <span class="ic">🔌</span>
+        <span class="t">Tôi có ổ USB / thẻ SD cắm sẵn</span>
+        <span class="d">Ghi thẳng vào ổ, không cần ZIP. Cần trình duyệt <b>Chrome hoặc Edge</b> và phải tháo ổ ra khỏi Windows trước.</span>
+      </button>
+    </div>
+
+    <p class="note">💡 Chưa biết bắt đầu từ đâu? Xem mục <a href="#huong-dan">Hướng dẫn</a> ở cuối trang.</p>
+  </section>
+
+  <!-- ============ BƯỚC 2: ZIP ============ -->
+  <section class="card hidden" id="sec-zip">
+    <h2><span class="step">2</span> Chọn file ZIP</h2>
+    <input type="file" id="file-zip" accept=".zip,application/zip">
+    <p class="note" id="zip-name"></p>
+  </section>
+
+  <!-- ============ BƯỚC 3: kết quả ============ -->
+  <section class="card hidden" id="sec-report">
+    <h2><span class="step">3</span> Kết quả kiểm tra</h2>
+    <div id="report"></div>
+  </section>
+
+  <!-- ============ BƯỚC 4: xuất kết quả ============ -->
+  <section class="card hidden" id="sec-out">
+    <h2><span class="step">4</span> Lấy kết quả</h2>
+    <div class="outs">
+      <button class="out" id="btn-out-zip">
+        <span class="ic">📦</span>
+        <span class="t">Tải ZIP đã sửa</span>
+        <span class="d">Giải nén đè lên thư mục PIONEER cũ trên USB là xong. Đơn giản nhất, không làm mất file khác trên USB.</span>
+      </button>
+      <button class="out" id="btn-out-img">
+        <span class="ic">💾</span>
+        <span class="t">Tải ảnh USB (.img)</span>
+        <span class="d">Ảnh đĩa FAT32 sẵn sàng ghi. Ghi vào USB bằng Rufus / balenaEtcher (miễn phí), xong cắm vào là chạy.</span>
+      </button>
+      <button class="out" id="btn-out-usb">
+        <span class="ic">⚡</span>
+        <span class="t">Ghi thẳng vào ổ USB</span>
+        <span class="d">Ghi ảnh vào ổ USB ngay trong trang này, không cần phần mềm ngoài. Phải tháo ổ khỏi Windows trước.</span>
+      </button>
+    </div>
+    <p class="note" id="out-note"></p>
+  </section>
+
+  <!-- ============ Hướng dẫn ============ -->
+  <section class="card" id="huong-dan">
+    <h2>📖 Hướng dẫn nhanh</h2>
+
+    <h3>Với khách gửi file ZIP</h3>
+    <ol>
+      <li>Khách cắm USB vào máy, mở <b>Export to Device</b> trong rekordbox cho tới khi xong.</li>
+      <li>Trên máy khách: vào thư mục <b>PIONEER</b> → chuột phải → <b>Gửi tới → ổ đĩa ZIP</b> (nén toàn bộ thư mục PIONEER thành file .zip).</li>
+      <li>Khách gửi file .zip đó cho bạn.</li>
+      <li>Bạn vào trang này → chọn file .zip → bấm <b>Tải ZIP đã sửa</b> → gửi lại file .zip đã sửa cho khách.</li>
+      <li>Khách giải nén đè lên USB → mở rekordbox → vào <b>Device Library</b> để kiểm tra.</li>
+    </ol>
+
+    <h3>Với khách mang USB tới chỗ</h3>
+    <ol>
+      <li>Khách tháo ổ USB khỏi Windows (Eject) cho an toàn.</li>
+      <li>Mở trang này bằng Chrome/Edge → bấm <b>Ghi thẳng vào ổ USB</b> → chọn đúng ổ → chờ ghi xong.</li>
+      <li>Cắm lại USB vào máy → mở rekordbox → vào <b>Device Library</b> để kiểm tra.</li>
+    </ol>
+
+    <h3>Trong rekordbox cần bấm gì?</h3>
+    <ul>
+      <li>Nếu hiện hộp thoại <b>“Sync with My Tag”</b> → chọn <b>“Do not sync with My Tag”</b> (đồng bộ thẻ My Tag là việc riêng, không liên quan tới lỗi này).</li>
+      <li>Vào <b>Device Library</b> → <b>All Tracks</b>: phải thấy danh sách bài và có ảnh bìa, waveform. Thấy là thành công.</li>
+    </ul>
+
+    <h3>Lỗi này do đâu?</h3>
+    <p>
+      Rekordbox dùng 2 lớp dữ liệu: <b>exportLibrary.db</b> (thư viện OneLibrary, mới) và
+      <b>export.pdb / exportExt.pdb</b> (thư viện DeviceSQL cũ). Khi export bị gián đoạn,
+      file <b>export.pdb</b> bị cắt cụt: file khai 416 trang nhưng thực tế chỉ còn 412 →
+      rekordbox thấy chuỗi trang hỏng → báo thư viện hỏng.
+      Công cụ này <b>dựng lại đúng 4 trang bị mất</b> theo đúng cấu trúc mà rekordbox tự sinh ra.
+    </p>
+  </section>
+
+  <section class="card" id="faq">
+    <h2>❓ Câu hỏi thường gặp</h2>
+    <details><summary>Ổ USB của tôi còn bị lỗi sau khi sửa thì sao?</summary>
+      <p>Có thể bản export bị hỏng quá nặng (mất cả phần dữ liệu bài hát, không chỉ trang index).
+      Khi đó cách duy nhất là export lại từ máy tính của chính chủ. Công cụ này sẽ báo rõ tệp nào còn lỗi.</p></details>
+    <details><summary>Bao nhiêu ảnh bìa bị mất thì có sao?</summary>
+      <p>Ảnh bìa mất thì bài vẫn hiện đầy đủ, chỉ không có ảnh. Công cụ sẽ liệt kê số ảnh còn thiếu.</p></details>
+    <details><summary>Có cần cài gì trên máy không?</summary>
+      <p>Không. Mọi thứ chạy trong trình duyệt. Riêng chức năng “ghi thẳng vào ổ USB” cần Chrome hoặc Edge và phải tháo ổ ra khỏi Windows trước.</p></details>
+    <details><summary>Thư viện của khách có bị gửi lên mạng không?</summary>
+      <p>Không. Toàn bộ quá trình chạy trong trình duyệt trên máy bạn, không có tệp nào được tải lên server.</p></details>
+    <details><summary>Ổ này còn bao nhiêu dung lượng?</summary>
+      <p>Ảnh USB tạo ra dùng khoảng 512 MB. Nếu ổ còn nhiều dung lượng, phần thừa sẽ là vùng chưa format — không ảnh hưởng tới rekordbox.</p></details>
+  </section>
+
+  <p class="foot">Công cụ dựng từ bản sửa đã được kiểm chứng trên rekordbox 7.2.20 ·
+    <span id="ver"></span></p>
+</main>
+
+<script src="vendor/sql-wasm.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

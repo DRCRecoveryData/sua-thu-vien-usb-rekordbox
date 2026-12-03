@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Self-test - Sua USB rekordbox</title>
+<style>
+  body { font-family: "Segoe UI", system-ui, sans-serif; background:#0f1420; color:#e8eef7; padding:24px; }
+  h1 { font-size:20px; }
+  .row { padding:8px 12px; margin:6px 0; border-radius:8px; background:#182031; border-left:4px solid #444; }
+  .ok { border-left-color:#2ecc71; }
+  .bad { border-left-color:#e74c3c; }
+  .name { font-weight:600; }
+  .detail { opacity:.75; font-size:13px; font-family: Consolas, monospace; word-break:break-all; }
+  #sum { font-size:18px; font-weight:700; margin-top:14px; }
+</style>
+</head>
+<body>
+<h1>Self-test - so khớp byte-for-byte với file đã kiểm chứng</h1>
+<div id="out"></div>
+<div id="sum">DANG CHAY...</div>
+
+<script type="module">
+import { DeviceSQL, loadTemplate } from './js/devicesql.js';
+import { decryptSqlCipher, sha256Hex } from './js/crypto.js';
+import { selfTest as aesSelfTest } from './js/aes.js';
+import { Fat32Builder } from './js/fat32.js';
+import { Fat32Reader } from './js/fat32read.js';
+import { TreeSource, inferDirs } from './js/repair.js';
+import { ZipWriter, crc32 } from './js/zip.js';
+
+const out = document.getElementById('out');
+const results = [];
+function report(name, ok, detail) {
+  results.push({ name, ok, detail: String(detail || '') });
+  const d = document.createElement('div');
+  d.className = 'row ' + (ok ? 'ok' : 'bad');
+  d.innerHTML = `<div class="name">${ok ? 'PASS' : 'FAIL'} - ${name}</div>`
+              + `<div class="detail">${detail || ''}</div>`;
+  out.appendChild(d);
+}
+
+/** gửi kết quả về server (để chạy được cả bằng Edge headless) */
+async function postResult(extra) {
+  const passed = results.filter((r) => r.ok).length;
+  const payload = {
+    total: results.length, passed,
+    summary: `KET QUA: ${passed}/${results.length} PASS`,
+    results, extra: extra || null,
+  };
+  try {
+    await fetch('/result', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+  } catch (e) { /* chạy offline thì bỏ qua */ }
+}
+
+async function main() {
+  const golden = await (await fetch('assets/golden.json')).json();
+  const manifest = await (await fetch('_testdata/manifest.json')).json();
+  const template = await loadTemplate('assets/devicesql_template.bin');
+
+  // ---- 0. AES-256 (vector chuan NIST) -------------------------------------
+  report('AES-256 giai ma (vector NIST)', aesSelfTest(), 'khoa 32 byte, vector 8ea2b7ca... / 69c4e0d8...');
+
+  // ---- 1. sua export.pdb (DeviceSQL) -------------------------------------
+  try {
+    const raw = new Uint8Array(await (await fetch('_testdata/export.pdb.ORIGINAL')).arrayBuffer());
+    const dsql = new DeviceSQL(raw);
+    const probs = dsql.diagnose();
+    const res = dsql.repair(template, false);
+    const hash = await sha256Hex(res.bytes);
+    report('Dung export.pdb (DeviceSQL)', hash === golden.export_pdb,
+      `trang ${dsql.pages}/${dsql.declared}, ${probs.length} loi, sha256=${hash}`);
+  } catch (e) {
+    report('Dung export.pdb (DeviceSQL)', false, String(e));
+  }
+
+  // ---- 2. sua exportExt.pdb ----------------------------------------------
+  try {
+    const raw = new Uint8Array(await (await fetch('_testdata/exportExt.pdb.ORIGINAL')).arrayBuffer());
+    const dsql = new DeviceSQL(raw);
+    const res = dsql.repair(template, false);
+    const hash = await sha256Hex(res.bytes);
+    report('Dung exportExt.pdb', hash === golden.exportExt_pdb,
+      `trang ${dsql.pages}/${dsql.declared}, sha256=${hash}`);
+  } catch (e) {
+    report('Dung exportExt.pdb', false, String(e));
+  }
+
+  // ---- 3. giai ma SQLCipher ----------------------------------------------
+  try {
+    const enc = new Uint8Array(await (await fetch('_testdata/exportLibrary.db')).arrayBuffer());
+    const dec = await decryptSqlCipher(enc);
+    const hash = await sha256Hex(dec);
+    report('Giai ma exportLibrary.db (SQLCipher-4)', hash === golden.exportLibrary_decrypted,
+      `sha256=${hash}`);
+  } catch (e) {
+    report('Giai ma exportLibrary.db (SQLCipher-4)', false, String(e));
+  }
+
+  // ---- 4. dung anh FAT32 ---------------------------------------------------
+  let image = null;
+  try {
+    const files = new Map();
+    const dirs = new Map();
+    for (const [p, v] of Object.entries(manifest.files)) {
+      files.set(p, { size: v.size, mtime: v.mtime, read: async () => {
+        const r = await fetch('_testdata/tree/' + p.split('/').map(encodeURIComponent).join('/'));
+        return new Uint8Array(await r.arrayBuffer());
+      } });
+    }
+    for (const [p, v] of Object.entries(manifest.dirs)) dirs.set(p, { mtime: v.mtime });
+    inferDirs(files, dirs);
+    dirs.set('', { mtime: manifest.root_mtime });
+    const src = new TreeSource(files, dirs, '');
+
+    const vol = new Fat32Builder({
+      totalBytes: manifest.total_bytes, clusterBytes: 4096, label: manifest.label,
+    });
+    await vol.build(src, 'PIONEER');
+    image = vol.image();
+    const hash = await sha256Hex(image);
+    report('Dung anh FAT32 (byte-for-byte voi fat32.py)', hash === manifest.golden_sha256,
+      `${vol.filesWritten} tep, ${vol.bytesWritten} byte, sha256=${hash}`);
+  } catch (e) {
+    report('Dung anh FAT32 (byte-for-byte voi fat32.py)', false, String(e));
+  }
+
+  // ---- 5. doc lai anh FAT32 ----------------------------------------------
+  try {
+    if (!image) throw new Error('khong co anh');
+    const rd = new Fat32Reader(image);
+    const problems = rd.validate();
+    const found = rd.walk();
+    let missing = 0, sizeBad = 0;
+    for (const [p, v] of Object.entries(manifest.files)) {
+      const key = '/PIONEER/' + p;
+      if (!found.has(key)) missing++;
+      else if (found.get(key).size !== v.size) sizeBad++;
+    }
+    report('Doc lai anh FAT32', problems.length === 0 && missing === 0 && sizeBad === 0,
+      `nhan=${rd.label}, ${found.size} muc, loi=${problems.length}, thieu=${missing}, sai kich thuoc=${sizeBad}`
+      + (problems.length ? ' | ' + problems.join('; ') : ''));
+  } catch (e) {
+    report('Doc lai anh FAT32', false, String(e));
+  }
+
+  // ---- 6. vong tron ZIP ---------------------------------------------------
+  try {
+    const zw = new ZipWriter();
+    const payload = new Uint8Array([1, 2, 3, 4, 5]);
+    await zw.addFile('PIONEER/rekordbox/export.pdb', payload);
+    await zw.addFile('PIONEER/rekordbox/ten rat la co dau va tieng Viet.txt', payload);
+    zw.addRaw('PIONEER/rekordbox/RBFLTR.DAT', new Uint8Array([9, 9, 9]), 0, 3, crc32(new Uint8Array([9, 9, 9])));
+    const blob = zw.finish();
+    const buf = await blob.arrayBuffer();
+    const { openZip, readEntry } = await import('./js/zip.js');
+    const zip = openZip(buf);
+    const names = Array.from(zip.entries.keys());
+    const e1 = zip.entries.get('PIONEER/rekordbox/export.pdb');
+    const got = await readEntry(zip, e1);
+    const same = got.length === 5 && got[4] === 5;
+    report('Vong tron ZIP (ghi - doc lai)', names.length === 3 && same,
+      `${names.length} muc: ${names.join(' | ')}`);
+  } catch (e) {
+    report('Vong tron ZIP (ghi - doc lai)', false, String(e));
+  }
+
+  const passed = results.filter((r) => r.ok).length;
+  document.getElementById('sum').textContent =
+    `KET QUA: ${passed}/${results.length} PASS` + (passed === results.length ? ' - OK' : ' - CO LOI');
+  document.title = `SELFTEST ${passed}/${results.length}`;
+
+  // gui anh FAT32 dung boi trinh duyet ve may chu de so byte-for-byte
+  if (image) {
+    try {
+      await fetch('/upload/fat32-from-browser.img', { method: 'POST', body: image });
+    } catch (e) { /* ignore */ }
+  }
+  await postResult();
+}
+
+main().catch((e) => {
+  document.getElementById('sum').textContent = 'LOI: ' + (e && e.stack || e);
+  document.title = 'SELFTEST LOI';
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+# du lieu kiem thu (sinh boi tools/make_testdata.py - khong commit)
+_testdata/
+_upload/
+
+# trang thu tam cua luc phat trien
+_smoke.html
+_dbg.html
+_dbg2.html
+_dbg3.html
+_aescheck.html
+_e2e.html
+_selftest_standalone.html
+
+# he dieu hanh
+.DS_Store
+Thumbs.db
+*.log
