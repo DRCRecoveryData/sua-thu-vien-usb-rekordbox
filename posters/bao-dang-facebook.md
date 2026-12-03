@@ -19,7 +19,7 @@ Anh chị em ơi, lỗi này em gặp khá nhiều. Nguyên nhân gần như lú
 Cách dùng (dùng được cả **Windows và macOS**):
 1️⃣ Tháo ổ USB ra khỏi máy (Eject) cho an toàn
 2️⃣ Mở trang → bấm **“Chọn USB để sửa”** → chọn đúng ổ
-3️⃣ Chờ hiện thẻ **“ĐÃ XÁC MINH”** → bấm **“Ghi thẳng vào USB”**
+3️⃣ Chờ hiện thẻ **“ĐÃ XÁC MINH”** → bấm **“Ghi lại file vào thẻ”**
 4️⃣ Cắm lại USB → mở rekordbox → vào **Device Library** để kiểm tra
 
 ✔️ Tự dựng lại **phần chỉ mục bị hỏng** — bài hát, ảnh bìa, waveform, playlist giữ nguyên 100%

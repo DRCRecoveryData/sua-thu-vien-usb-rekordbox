@@ -19,8 +19,9 @@ Trang có **một nút duy nhất: “Chọn USB để sửa”**.
 2. Mở trang này bằng **Chrome hoặc Edge** → bấm **“Chọn USB để sửa”** → chọn đúng ổ.
    Trang đọc thẻ, tự sửa và hiện thẻ **“ĐÃ XÁC MINH — rekordbox sẽ không còn báo lỗi”**.
 3. Lấy kết quả theo một trong ba cách:
-   - **Ghi thẳng vào USB**: bấm “Ghi thẳng vào USB” → chờ xong → cắm lại USB
-     → mở rekordbox → vào **Device Library** để kiểm tra.
+   - **Ghi lại file vào thẻ**: bấm “Ghi lại file vào thẻ” → công cụ chỉ ghi đè đúng các tệp bị hỏng
+     (`export.pdb`, `exportExt.pdb`) và xoá tệp rác; nhạc, ảnh bìa, playlist trên thẻ giữ nguyên 100%
+     → chờ xong → cắm lại USB → mở rekordbox → vào **Device Library** để kiểm tra.
    - **Tải ZIP đã sửa**: giải nén đè lên thư mục `PIONEER` trên USB.
    - **Tải ảnh USB (.img)**: ghi vào thẻ bằng **balenaEtcher**
      (chạy được cả Windows và macOS) hoặc **Rufus** trên Windows.
