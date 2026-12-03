@@ -119,6 +119,7 @@ export class Fat32Reader {
     for (let off = 0; off + 32 <= blob.length; off += 32) {
       const e = blob.subarray(off, off + 32);
       if (e[0] === 0x00) break;
+      if (e[0] === 0xe5) { lfnParts = []; continue; }   // muc da xoa
       const attr = e[11];
       if (attr === 0x0f) {
         const seq = e[0] & 0x3f;

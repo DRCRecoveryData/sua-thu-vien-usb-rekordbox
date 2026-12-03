@@ -92,17 +92,21 @@
       </button>
       <button class="out" id="btn-out-img">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 15l5-5 4 4 3-3 8 8"/></svg>
-        <span>Tải ảnh USB</span>
+        <span>Tải ảnh USB (.img)</span>
       </button>
       <button class="out" id="btn-out-usb">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.4 2.6h3.2v4.2h-3.2z"/><rect x="7" y="6.8" width="10" height="14.6" rx="2.6"/><circle cx="12" cy="13" r="3.3"/></svg>
-        <span>Ghi thẳng vào USB</span>
+        <span>Ghi lại file vào thẻ</span>
       </button>
       <button class="out" id="btn-out-gh">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v13"/><path d="m8 7 4-4 4 4"/><rect x="6" y="16" width="12" height="5" rx="1.5"/></svg>
         <span>Đẩy lên GitHub</span>
       </button>
     </div>
+    <p class="micro">
+      Khi ghi lại thẻ, công cụ chỉ ghi đè đúng các tệp bị hỏng và xoá tệp rác —
+      nhạc, ảnh bìa và playlist trên thẻ được giữ nguyên.
+    </p>
     <p class="status" id="out-note"></p>
   </section>
 
@@ -167,9 +171,11 @@
         <b>Chờ công cụ đọc và sửa xong</b> → xem thẻ <b>“ĐÃ XÁC MINH”</b> và danh sách bài hát.
       </li>
       <li>
-        <b>Ghi lại thẻ</b>: bấm <b>“Ghi thẳng vào USB”</b> (chờ xong rồi cắm lại và mở rekordbox),
-        hoặc tải <b>ZIP đã sửa</b> / ảnh <code>.img</code>
-        (<span class="os-win">ghi bằng Rufus / balenaEtcher</span><span class="os-mac">ghi bằng balenaEtcher — chạy được cả Windows và macOS</span>).
+        <b>Ghi lại thẻ</b>: bấm <b>“Ghi lại file vào thẻ”</b> → công cụ chỉ ghi đè các file bị hỏng
+        (<code>export.pdb</code>, <code>exportExt.pdb</code>) và xoá file rác; nhạc, ảnh bìa, playlist
+        trên thẻ giữ nguyên 100%. Chờ xong rồi cắm lại USB và mở rekordbox.
+        <span class="muted">Hoặc tải <b>ZIP đã sửa</b> / ảnh <code>.img</code>
+        (<span class="os-win">ghi bằng Rufus / balenaEtcher</span><span class="os-mac">ghi bằng balenaEtcher — chạy được cả Windows và macOS</span>).</span>
       </li>
     </ol>
   </section>
@@ -209,12 +215,6 @@
       <li class="os-mac">Nếu Mac báo <b>“Thiết bị đang được sử dụng”</b>: đóng hết cửa sổ đang mở thẻ, đợi vài giây rồi Eject lại.</li>
       <li><b>Không rút thẻ khi chưa được báo đã an toàn.</b></li>
     </ol>
-
-    <p class="micro">
-      Lỗi “Device library is corrupted” xảy ra khi lúc export bị gián đoạn:
-      file <code>export.pdb</code> bị cắt cụt (file khai 416 trang nhưng thực tế chỉ còn 412)
-      → rekordbox thấy chuỗi trang hỏng và báo thư viện hỏng.
-    </p>
   </section>
 
   <!-- ================= FAQ ================= -->

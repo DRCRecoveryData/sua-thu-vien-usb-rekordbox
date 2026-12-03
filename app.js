@@ -12,9 +12,10 @@ import {
 import { Fat32Reader } from './js/fat32read.js';
 import {
   pickUsbDevice, UsbMassStorage, DeviceVolume, DeviceSource,
-  writeImageToDevice, usbSupported,
+  usbSupported,
 } from './js/usb.js';
 import { packFixed, packBackup } from './js/pack.js';
+import { Fat32Writer } from './js/fat32write.js';
 import { ghSettings, pushJobFolder, pushJobRelease, checkToken, datedFolder } from './js/github.js';
 
 const $ = (id) => document.getElementById(id);
@@ -374,6 +375,36 @@ async function outBackup() {
   }
 }
 
+/**
+ * Ghi lại đúng các tệp đã sửa vào chỗ cũ trên thẻ (KHÔNG dựng ảnh .img):
+ *   - export.pdb, exportExt.pdb (nếu đã sửa)
+ *   - xoá exportLibrary.db-wal / -shm cũ (nếu có)
+ * Mọi tệp khác trên thẻ giữ nguyên 100%.
+ */
+async function writeFixedFilesToDevice() {
+  const { dev, volume, fix, prefix } = state;
+  const writer = new Fat32Writer(dev, volume);
+  const done = [];
+
+  for (const [rel, bytes] of fix.overrides.entries()) {
+    const path = `${prefix}/${rel}`;
+    status(`Đang ghi lại ${rel}…`);
+    const r = await writer.writeFile(path, bytes);
+    done.push(`${rel} (${human(r.size)})`);
+  }
+
+  for (const rel of fix.remove) {
+    const path = `${prefix}/${rel}`;
+    try {
+      await writer.deleteFile(path);
+      done.push(`xoá ${rel}`);
+    } catch (e) {
+      // không có tệp đó trên thẻ thì bỏ qua
+    }
+  }
+  return done;
+}
+
 async function outUsb() {
   try {
     if (!state.dev) { status('Chưa chọn ổ USB nào.', 'err'); return; }
@@ -387,19 +418,21 @@ async function outUsb() {
 
     // ---- 2. XAC NHAN ----
     if (!confirm('Đã tải file backup của ổ về máy.\n\n'
-      + 'Tiếp tục ghi đè lên ổ USB?\n'
-      + '(Nếu ghi lỗi, giải nén file backup đè lên thẻ là khôi phục được.)')) {
+      + 'Tiếp tục ghi lại thư viện đã sửa vào thẻ?\n'
+      + '(Chỉ ghi đè file hỏng, các file khác giữ nguyên. '
+      + 'Nếu ghi lỗi, giải nén file backup đè lên thẻ là khôi phục được.)')) {
       status('Đã dừng. Ổ USB chưa bị thay đổi.');
       return;
     }
 
-    // ---- 3. GHI ----
-    const image = state.image || await makeUsbImage();
-    status('Đang ghi vào ổ USB…');
-    await writeImageToDevice(state.dev, image, (done, total) => {
-      status(`Đang ghi… ${human(done)} / ${human(total)}`);
-    });
-    status('Đã ghi xong. Cắm lại USB và mở rekordbox.', 'ok');
+    // ---- 3. GHI LAI FILE DA SUA ----
+    const done = await writeFixedFilesToDevice();
+    if (!done.length) {
+      status('Không có tệp nào cần ghi lại. Thẻ đã ổn rồi.');
+      return;
+    }
+    status('Đã ghi xong: ' + done.join(', '), 'ok');
+    status('Cắm lại USB và mở rekordbox để kiểm tra.', 'ok');
   } catch (e) {
     status('Lỗi khi ghi USB: ' + (e.message || e), 'err');
   }
